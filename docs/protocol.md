@@ -480,8 +480,9 @@ closes the socket (4408).
 ## 10. Database schema (MVP)
 
 ```sql
-create extension if not exists pgcrypto;
-
+-- Canonical copy: services/api/src/db/migrations.ts. gen_random_uuid() is core
+-- since PostgreSQL 13, so no pgcrypto. rooms.expires_at is set by the API from
+-- ROOM_TTL_HOURS instead of a column default.
 create table users (
   id uuid primary key default gen_random_uuid(),
   display_name text not null check (char_length(display_name) between 1 and 40),
@@ -517,7 +518,7 @@ create table rooms (
   keep_in_sync boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  expires_at timestamptz not null default now() + interval '24 hours',
+  expires_at timestamptz not null,
   ended_at timestamptz
 );
 
