@@ -16,6 +16,7 @@ export const EMPTY_SNAPSHOT: PlayerSnapshot = {
   running: false,
   pid: null,
   position: null,
+  sampledAtMs: null,
   duration: null,
   paused: true,
   speed: 1,

@@ -56,6 +56,18 @@ const OBSERVED_PROPERTIES: &[&str] = &[
     "track-list",
 ];
 
+/// Properties the webview may set through `mpv_set_property`. Pause, speed and
+/// seeking have dedicated, validated commands.
+const WRITABLE_PROPERTIES: &[&str] = &[
+    "volume",
+    "mute",
+    "fullscreen",
+    "aid",
+    "sid",
+    "sub-visibility",
+    "sub-scale",
+];
+
 #[derive(Debug, Error)]
 pub enum MpvError {
     #[error("mpv executable not found. Install mpv or set ABSOLUTE_CINEMA_MPV.")]
@@ -134,6 +146,10 @@ pub struct PlayerSnapshot {
     pub running: bool,
     pub pid: Option<u32>,
     pub position: Option<f64>,
+    /// Milliseconds on a monotonic clock (since first use in this process) at
+    /// which `position` was read from mpv. The sync engine needs this to project
+    /// the position forward instead of trusting a value of unknown age.
+    pub sampled_at_ms: Option<u64>,
     pub duration: Option<f64>,
     pub paused: bool,
     pub speed: f64,
@@ -159,6 +175,7 @@ impl Default for PlayerSnapshot {
             running: false,
             pid: None,
             position: None,
+            sampled_at_ms: None,
             duration: None,
             paused: true,
             speed: 1.0,
@@ -257,6 +274,9 @@ struct MpvSession {
 pub struct MpvManager {
     inner: Mutex<Option<MpvSession>>,
     status: Arc<Mutex<PlayerSnapshot>>,
+    /// Serialises `start` and `stop` so two concurrent callers can never both
+    /// spawn an mpv process or tear down each other's session.
+    lifecycle: tokio::sync::Mutex<()>,
 }
 
 impl MpvManager {
@@ -264,6 +284,7 @@ impl MpvManager {
         Self {
             inner: Mutex::new(None),
             status: Arc::new(Mutex::new(PlayerSnapshot::default())),
+            lifecycle: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -287,7 +308,8 @@ impl MpvManager {
     /// Spawn mpv and connect to its IPC pipe. Idempotent: an existing session is
     /// stopped first so the app can never own two media processes.
     pub async fn start(&self, events: Arc<dyn MpvEvents>) -> Result<PlayerSnapshot, MpvError> {
-        self.stop().await;
+        let _lifecycle = self.lifecycle.lock().await;
+        self.stop_session().await;
 
         let executable = find_mpv_executable().ok_or(MpvError::ExecutableNotFound)?;
         let pipe_path = make_pipe_path();
@@ -307,6 +329,8 @@ impl MpvManager {
             .arg("--no-terminal")
             .arg("--osc=no")
             .arg("--input-default-bindings=no")
+            // URLs are played source-direct; never hand them to yt-dlp.
+            .arg("--ytdl=no")
             .arg("--hwdec=auto-safe")
             .arg(format!("--vo={video_output}"))
             .arg("--audio-pitch-correction=yes")
@@ -404,13 +428,18 @@ impl MpvManager {
         ));
 
         for (index, property) in OBSERVED_PROPERTIES.iter().enumerate() {
-            let _ = handle
+            let observed = handle
                 .command(vec![
                     json!("observe_property"),
                     json!(index + 1),
                     json!(property),
                 ])
                 .await;
+            // An unresponsive mpv would otherwise cost one full timeout per
+            // property; the first failure is enough to stop trying.
+            if observed.is_err() {
+                break;
+            }
         }
 
         *self.inner.lock().unwrap() = Some(MpvSession {
@@ -429,6 +458,11 @@ impl MpvManager {
     /// Graceful quit, then a bounded kill. Always resets status and never leaves
     /// a child process behind.
     pub async fn stop(&self) -> PlayerSnapshot {
+        let _lifecycle = self.lifecycle.lock().await;
+        self.stop_session().await
+    }
+
+    async fn stop_session(&self) -> PlayerSnapshot {
         let session = self.inner.lock().unwrap().take();
         if let Some(session) = session {
             let _ = session.shutdown.send(true);
@@ -532,9 +566,14 @@ impl MpvManager {
             .await
     }
 
+    /// Webview-facing property setter. Only properties the UI actually needs are
+    /// accepted, so a compromised webview cannot reconfigure mpv (scripts,
+    /// shaders, IPC paths, file loading, ...).
     pub async fn set_property(&self, name: &str, value: Value) -> Result<(), MpvError> {
-        if name.trim().is_empty() {
-            return Err(MpvError::InvalidTarget("property name is empty".into()));
+        if !WRITABLE_PROPERTIES.contains(&name) {
+            return Err(MpvError::InvalidTarget(format!(
+                "property '{name}' is not writable from the UI"
+            )));
         }
         self.handle()?.set_property(name, value).await
     }
@@ -563,6 +602,11 @@ impl Drop for MpvManager {
             let _ = child.start_kill();
         }
     }
+}
+
+fn monotonic_ms() -> u64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 
 fn is_playback_rate(speed: f64) -> bool {
@@ -772,6 +816,7 @@ async fn ticker_task(
                 {
                     let mut snapshot = status.lock().unwrap();
                     snapshot.position = position;
+                    snapshot.sampled_at_ms = position.map(|_| monotonic_ms());
                     if duration.is_some() {
                         snapshot.duration = duration;
                     }
@@ -1058,6 +1103,18 @@ mod tests {
     fn local_target_validation_rejects_missing_files() {
         let error = validate_target(r"C:\definitely\missing\movie.mkv").unwrap_err();
         assert!(matches!(error, MpvError::InvalidTarget(_)));
+    }
+
+    #[tokio::test]
+    async fn set_property_rejects_non_allowlisted_names() {
+        let manager = MpvManager::new();
+        for name in ["script", "glsl-shaders", "input-ipc-server", ""] {
+            let error = manager.set_property(name, json!("x")).await.unwrap_err();
+            assert!(matches!(error, MpvError::InvalidTarget(_)), "{name}");
+        }
+        // Allowlisted names pass validation and only fail because mpv is idle.
+        let error = manager.set_property("volume", json!(50)).await.unwrap_err();
+        assert!(matches!(error, MpvError::NotRunning));
     }
 
     #[test]

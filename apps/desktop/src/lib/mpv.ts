@@ -32,6 +32,8 @@ export interface PlayerSnapshot {
   running: boolean;
   pid: number | null;
   position: number | null;
+  /** Monotonic ms (backend process clock) when `position` was sampled. */
+  sampledAtMs: number | null;
   duration: number | null;
   paused: boolean;
   speed: number;
