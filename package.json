@@ -10,6 +10,7 @@
     "dev": "pnpm --filter @absolute-cinema/desktop tauri dev",
     "web": "pnpm --filter @absolute-cinema/desktop dev",
     "build": "pnpm --filter @absolute-cinema/desktop tauri build",
-    "typecheck": "pnpm --filter @absolute-cinema/desktop typecheck"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test"
   }
 }

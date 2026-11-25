@@ -242,8 +242,9 @@ Public client configuration; no secrets.
 | Event | Data |
 |---|---|
 | `authenticate` | `{ticket}` |
+| `room.subscribe` | `{roomId}` |
 | `room.resume` | `{roomId, lastRevision}` |
-| `media.propose` | `MediaDescriptor` |
+| `media.propose` | `MediaDescriptor` (no `mediaId`; the server assigns it) |
 | `media.ready` | `{mediaId, ready, durationSec?, tracks?}` |
 | `playback.intent` | `{action, position?, rate?, baseRevision}` |
 | `playback.report` | `{position, paused, buffering, rate, driftMs?, atServerTime?}` |
@@ -264,7 +265,7 @@ Public client configuration; no secrets.
 | `room.member.joined` | `{member}` |
 | `room.member.left` | `{userId, reason}` |
 | `room.closed` | `{reason}` |
-| `media.proposed` | `MediaDescriptor` |
+| `media.proposed` | `MediaDescriptor` + `mediaId` |
 | `media.state` | `{mediaId, readyBy: string[], mismatchedBy: string[]}` |
 | `playback.state` | `PlaybackTimeline` + `reason` |
 | `playback.report.ack` | `{receivedAt, driftMs}` |
@@ -273,6 +274,7 @@ Public client configuration; no secrets.
 | `chat.reaction` | `{messageId, userId, emoji}` |
 | `voice.state` | `{participants: string[], enabled}` |
 | `voice.signal` | `{from, type, payload}` |
+| `voice.unavailable` | `{reason?}` |
 | `connection.pong` | `{clientSent, serverTime}` |
 | `error` | `{code, message, retryable, details}` |
 
