@@ -14,6 +14,7 @@ import { useAppStore } from "../stores/app-store";
 
 export const EMPTY_SNAPSHOT: PlayerSnapshot = {
   running: false,
+  embedded: false,
   pid: null,
   position: null,
   sampledAtMs: null,

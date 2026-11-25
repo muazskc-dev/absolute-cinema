@@ -15,6 +15,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use super::embed::EmbedHost;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter};
@@ -86,6 +87,8 @@ pub enum MpvError {
     NotRunning,
     #[error("invalid media target: {0}")]
     InvalidTarget(String),
+    #[error("embedded playback: {0}")]
+    Embed(String),
 }
 
 /// Where player telemetry goes. Tauri's `AppHandle` implements this in the app;
@@ -144,6 +147,8 @@ pub struct TrackInfo {
 #[serde(rename_all = "camelCase")]
 pub struct PlayerSnapshot {
     pub running: bool,
+    /// Video renders inside the app window (`--wid`), not in mpv's own window.
+    pub embedded: bool,
     pub pid: Option<u32>,
     pub position: Option<f64>,
     /// Milliseconds on a monotonic clock (since first use in this process) at
@@ -173,6 +178,7 @@ impl Default for PlayerSnapshot {
     fn default() -> Self {
         Self {
             running: false,
+            embedded: false,
             pid: None,
             position: None,
             sampled_at_ms: None,
@@ -277,6 +283,9 @@ pub struct MpvManager {
     /// Serialises `start` and `stop` so two concurrent callers can never both
     /// spawn an mpv process or tear down each other's session.
     lifecycle: tokio::sync::Mutex<()>,
+    /// Video host window. When present, the next `start` renders into it
+    /// (`--wid`) instead of opening mpv's own window.
+    embed: Mutex<Option<EmbedHost>>,
 }
 
 impl MpvManager {
@@ -285,6 +294,28 @@ impl MpvManager {
             inner: Mutex::new(None),
             status: Arc::new(Mutex::new(PlayerSnapshot::default())),
             lifecycle: tokio::sync::Mutex::new(()),
+            embed: Mutex::new(None),
+        }
+    }
+
+    /// Creates the (hidden) video host under `parent` once; later calls keep it.
+    pub fn embed_attach(&self, parent: isize) -> Result<(), MpvError> {
+        let mut embed = self.embed.lock().unwrap();
+        if embed.is_none() {
+            *embed = Some(EmbedHost::create(parent).map_err(MpvError::Embed)?);
+        }
+        Ok(())
+    }
+
+    pub fn embed_set_bounds(&self, x: i32, y: i32, width: i32, height: i32) {
+        if let Some(host) = self.embed.lock().unwrap().as_ref() {
+            host.set_bounds(x, y, width, height);
+        }
+    }
+
+    pub fn embed_hide(&self) {
+        if let Some(host) = self.embed.lock().unwrap().as_ref() {
+            host.hide();
         }
     }
 
@@ -331,6 +362,8 @@ impl MpvManager {
             .arg("--input-default-bindings=no")
             // URLs are played source-direct; never hand them to yt-dlp.
             .arg("--ytdl=no")
+            // Keep keyboard focus (and the app's shortcuts) in the webview.
+            .arg("--input-vo-keyboard=no")
             .arg("--hwdec=auto-safe")
             .arg(format!("--vo={video_output}"))
             .arg("--audio-pitch-correction=yes")
@@ -343,6 +376,11 @@ impl MpvManager {
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+
+        let wid = self.embed.lock().unwrap().as_ref().map(EmbedHost::wid);
+        if let Some(wid) = wid {
+            command.arg(format!("--wid={wid}"));
+        }
 
         #[cfg(windows)]
         {
@@ -401,6 +439,7 @@ impl MpvManager {
             let mut status = self.status.lock().unwrap();
             *status = PlayerSnapshot {
                 running: true,
+                embedded: wid.is_some(),
                 pid,
                 speed: 1.0,
                 volume: 100.0,

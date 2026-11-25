@@ -105,6 +105,40 @@ pub async fn mpv_version(state: State<'_, MpvManager>) -> Result<String, String>
     state.mpv_version().await.map_err(|error| error.to_string())
 }
 
+// The embed commands are deliberately synchronous: Tauri runs those on the main
+// thread, which owns the window and pumps its messages.
+
+/// Creates the hidden video host inside the main window. Call before `mpv_start`
+/// so the engine renders into the app window.
+#[tauri::command]
+pub fn mpv_embed_attach(
+    window: tauri::WebviewWindow,
+    state: State<'_, MpvManager>,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    let parent = window.hwnd().map_err(|error| error.to_string())?.0 as isize;
+    #[cfg(not(windows))]
+    let parent = {
+        let _ = &window;
+        0isize
+    };
+    state
+        .embed_attach(parent)
+        .map_err(|error| error.to_string())
+}
+
+/// Positions and shows the video host. Physical pixels, relative to the window's
+/// client area.
+#[tauri::command]
+pub fn mpv_embed_bounds(state: State<'_, MpvManager>, x: i32, y: i32, width: i32, height: i32) {
+    state.embed_set_bounds(x, y, width, height);
+}
+
+#[tauri::command]
+pub fn mpv_embed_hide(state: State<'_, MpvManager>) {
+    state.embed_hide();
+}
+
 #[tauri::command]
 pub async fn mpv_executable(state: State<'_, MpvManager>) -> Result<Option<String>, String> {
     Ok(state

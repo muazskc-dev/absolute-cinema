@@ -30,6 +30,8 @@ export interface TrackInfo {
 
 export interface PlayerSnapshot {
   running: boolean;
+  /** Video renders inside the app window instead of mpv's own window. */
+  embedded: boolean;
   pid: number | null;
   position: number | null;
   /** Monotonic ms (backend process clock) when `position` was sampled. */
@@ -77,6 +79,10 @@ export function errorMessage(error: unknown): string {
 }
 
 export const mpv = {
+  embedAttach: () => invoke<void>("mpv_embed_attach"),
+  embedBounds: (x: number, y: number, width: number, height: number) =>
+    invoke<void>("mpv_embed_bounds", { x, y, width, height }),
+  embedHide: () => invoke<void>("mpv_embed_hide"),
   start: () => invoke<PlayerSnapshot>("mpv_start"),
   stop: () => invoke<PlayerSnapshot>("mpv_stop"),
   status: () => invoke<PlayerSnapshot>("mpv_status"),

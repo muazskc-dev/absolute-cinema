@@ -1,7 +1,9 @@
+import { useEffect, useRef } from "react";
 import { Film, FolderOpen, Loader2, MonitorX, Power } from "lucide-react";
 
 import type { MpvBridge } from "../../hooks/use-mpv-bridge";
 import { basename } from "../../lib/format";
+import { mpv } from "../../lib/mpv";
 import { Button } from "../../components/ui/Button";
 
 function CornerTicks() {
@@ -33,6 +35,47 @@ export function PlayerSurface({
   context?: "cinema" | "lab";
 }) {
   const { snapshot, tauri, busy } = bridge;
+  const videoRef = useRef<HTMLDivElement>(null);
+  const embeddable = tauri;
+  // The native host only covers the video area while an embedded engine has a
+  // source; otherwise the placeholder cards below stay visible.
+  const showVideo =
+    embeddable && snapshot.running && snapshot.embedded && Boolean(snapshot.path);
+
+  useEffect(() => {
+    if (!embeddable) return;
+    void mpv.embedAttach().catch(() => {});
+    return () => void mpv.embedHide().catch(() => {});
+  }, [embeddable]);
+
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!showVideo || !element) return;
+    const sync = () => {
+      const rect = element.getBoundingClientRect();
+      const scale = window.devicePixelRatio;
+      void mpv
+        .embedBounds(
+          Math.round(rect.left * scale),
+          Math.round(rect.top * scale),
+          Math.round(rect.width * scale),
+          Math.round(rect.height * scale),
+        )
+        .catch(() => {});
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(element);
+    window.addEventListener("resize", sync);
+    window.addEventListener("scroll", sync, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("scroll", sync, true);
+      void mpv.embedHide().catch(() => {});
+    };
+  }, [showVideo]);
+
   const directUrl = /^https?:\/\//i.test(snapshot.path ?? "");
   const displayTitle = snapshot.title || basename(snapshot.path);
   const playbackState = snapshot.eof
@@ -62,10 +105,13 @@ export function PlayerSurface({
         </span>
       </header>
 
-      <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-black px-8">
-        <CornerTicks />
+      <div
+        ref={videoRef}
+        className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-black px-8"
+      >
+        {showVideo ? null : <CornerTicks />}
 
-        {!tauri ? (
+        {showVideo ? null : !tauri ? (
           <div className="flex max-w-[420px] flex-col items-center text-center">
             <span className="grid size-11 place-items-center rounded-full border border-line text-ink-secondary">
               <MonitorX size={18} aria-hidden />
@@ -92,7 +138,7 @@ export function PlayerSurface({
             </h3>
             <p className="mt-1.5 text-[12px] leading-5 text-ink-secondary">
               Start mpv, then open a local file or a direct media URL. Video
-              renders in mpv&apos;s own window, not inside this panel.
+              renders inside this panel.
             </p>
             <Button
               variant="primary"
@@ -115,7 +161,7 @@ export function PlayerSurface({
             </h3>
             <p className="mt-1.5 text-[12px] leading-5 text-ink-secondary">
               The engine is running. Open a local file or paste a direct HTTP
-              media URL. mpv opens its own playback window.
+              media URL.
             </p>
             <Button
               variant="secondary"
@@ -150,8 +196,8 @@ export function PlayerSurface({
               {snapshot.hwdec ? <Chip>hwdec {snapshot.hwdec}</Chip> : null}
             </div>
             <p className="mt-4 max-w-[400px] text-[11px] leading-5 text-ink-secondary">
-              Video is rendering in mpv&apos;s separate window. This surface is
-              the control deck and shows real telemetry only.
+              Video is rendering in mpv&apos;s separate window. Restart the
+              engine to render inside this panel.
             </p>
           </div>
         )}
@@ -159,8 +205,9 @@ export function PlayerSurface({
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle px-4 py-2.5">
         <p className="text-[10px] leading-4 text-ink-secondary">
-          mpv renders in its own window. Embedded playback remains later,
-          gated work.
+          {snapshot.embedded
+            ? "Video renders inside this panel."
+            : "mpv renders in its own window until the engine is restarted."}
         </p>
         <span className="font-mono text-[10px] text-ink-secondary">
           {snapshot.running ? "IPC connected" : "IPC idle"}

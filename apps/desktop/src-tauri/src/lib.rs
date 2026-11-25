@@ -2,8 +2,9 @@ mod commands;
 pub mod media;
 
 use commands::mpv::{
-    mpv_executable, mpv_open, mpv_pause, mpv_play, mpv_seek, mpv_set_property, mpv_set_speed,
-    mpv_start, mpv_status, mpv_stop, mpv_toggle_pause, mpv_version,
+    mpv_embed_attach, mpv_embed_bounds, mpv_embed_hide, mpv_executable, mpv_open, mpv_pause,
+    mpv_play, mpv_seek, mpv_set_property, mpv_set_speed, mpv_start, mpv_status, mpv_stop,
+    mpv_toggle_pause, mpv_version,
 };
 use media::MpvManager;
 use tauri::Manager;
@@ -27,6 +28,9 @@ pub fn run() {
             mpv_set_property,
             mpv_version,
             mpv_executable,
+            mpv_embed_attach,
+            mpv_embed_bounds,
+            mpv_embed_hide,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ABSOLUTE-CINEMA");
