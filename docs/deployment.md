@@ -1,8 +1,9 @@
 # Deployment and development environment
 
 Status: Windows development setup is verified on the build machine. The server
-stack is fully specified; `services/api` is implemented in Sprint 2, so
-`docker compose build` is not expected to succeed before that sprint.
+stack is fully specified. `services/api` is implemented and tested against
+PostgreSQL 18 (`TEST_DATABASE_URL=postgres://… pnpm --filter @absolute-cinema/api test`);
+the Dockerfile and compose stack have not yet been built on a Docker host.
 
 ## 1. Windows development environment (verified 2026-11-14)
 

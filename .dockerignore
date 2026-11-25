@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/target
+.git
+graphify-out
+test-media
+artifacts
+apps
+docs
+infra

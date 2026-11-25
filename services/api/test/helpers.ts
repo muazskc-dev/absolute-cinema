@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 
 import { buildApp } from "../src/app";
 import { loadConfig } from "../src/config";
-import { migrate, type Db, type Queryable } from "../src/db";
+import { createPgDb, migrate, type Db, type Queryable } from "../src/db";
 
 type Runner = Pick<PGlite, "query" | "exec">;
 
@@ -24,6 +24,31 @@ export function pgliteDb(pg: PGlite): Db {
   };
 }
 
+/**
+ * PGlite by default; set TEST_DATABASE_URL to run against a real PostgreSQL.
+ * Each server gets its own schema there, dropped on close.
+ */
+async function testDb(): Promise<{ db: Db; dispose: () => Promise<void> }> {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    const db = pgliteDb(new PGlite());
+    return { db, dispose: () => db.close().catch(() => undefined) };
+  }
+  const schema = `t_${Math.random().toString(36).slice(2, 10)}`;
+  const admin = createPgDb(url);
+  await admin.query(`create schema ${schema}`);
+  const sep = url.includes("?") ? "&" : "?";
+  const db = createPgDb(`${url}${sep}options=-c%20search_path%3D${schema}`);
+  return {
+    db,
+    dispose: async () => {
+      await db.close();
+      await admin.query(`drop schema ${schema} cascade`);
+      await admin.close();
+    },
+  };
+}
+
 export type TestServer = {
   app: FastifyInstance;
   db: Db;
@@ -35,7 +60,7 @@ export async function startServer(
   env: Record<string, string> = {},
   opts: { rateLimit?: boolean } = {},
 ): Promise<TestServer> {
-  const db = pgliteDb(new PGlite());
+  const { db, dispose } = await testDb();
   await migrate(db);
   const config = loadConfig({ DATABASE_URL: "unused", LOG_LEVEL: "silent", ...env });
   const app = await buildApp({ db, config, rateLimit: opts.rateLimit ?? false });
@@ -47,7 +72,7 @@ export async function startServer(
     base: `http://127.0.0.1:${port}`,
     close: async () => {
       await app.close();
-      await db.close().catch(() => undefined);
+      await dispose();
     },
   };
 }
