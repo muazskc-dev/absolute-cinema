@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArchiveRestore, Moon, Unplug } from "lucide-react";
 
+import { useTheaterMode } from "../../hooks/use-theater-mode";
 import { useAppStore } from "../../stores/app-store";
 import { PageContainer } from "../../components/layout/Page";
 import { Button } from "../../components/ui/Button";
@@ -23,6 +24,13 @@ export function RoomScreen({ roomId }: { roomId: string }) {
     (message) => message.author === "partner",
   ).length;
   const unread = chatOpen ? 0 : Math.max(0, partnerMessages - seen);
+  const { theater, toggle: toggleTheater, exit: exitTheater } = useTheaterMode();
+  const watching = inCinema && !room?.archived;
+
+  // Theater mode belongs to the watch screen only.
+  useEffect(() => {
+    if (!watching) exitTheater();
+  }, [exitTheater, watching]);
 
   useEffect(() => {
     if (chatOpen) setSeen(partnerMessages);
@@ -104,6 +112,9 @@ export function RoomScreen({ roomId }: { roomId: string }) {
             chatOpen={chatOpen}
             unread={unread}
             onToggleChat={toggleChat}
+            theater={theater}
+            onToggleTheater={toggleTheater}
+            onExitTheater={exitTheater}
           />
         ) : (
           <WaitingRoom
@@ -115,7 +126,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         )}
       </div>
 
-      {chatOpen ? <ChatPanel room={room} onClose={() => setChatChoice(false)} /> : null}
+      {chatOpen && !theater ? <ChatPanel room={room} onClose={() => setChatChoice(false)} /> : null}
     </div>
   );
 }

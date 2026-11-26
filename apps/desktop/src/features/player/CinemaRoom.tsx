@@ -22,6 +22,7 @@ const SHORTCUTS = [
   ["M", "Mute"],
   ["F", "Fullscreen"],
   ["C", "Chat"],
+  ["Esc", "Leave fullscreen"],
 ] as const;
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -113,11 +114,17 @@ export function CinemaRoom({
   chatOpen,
   unread,
   onToggleChat,
+  theater,
+  onToggleTheater,
+  onExitTheater,
 }: {
   room: RoomSummary;
   chatOpen: boolean;
   unread: number;
   onToggleChat: () => void;
+  theater: boolean;
+  onToggleTheater: () => void;
+  onExitTheater: () => void;
 }) {
   const sync = useRoomSync(room.id, useMpvBridge());
   const bridge = sync.bridge;
@@ -128,7 +135,6 @@ export function CinemaRoom({
     seekBy,
     setVolume,
     toggleMute,
-    toggleFullscreen,
     snapshot,
   } = bridge;
 
@@ -181,7 +187,11 @@ export function CinemaRoom({
         case "f":
         case "F":
           event.preventDefault();
-          void toggleFullscreen();
+          onToggleTheater();
+          break;
+        case "Escape":
+          // An open menu or popover takes Escape first.
+          if (!document.querySelector('[role="dialog"], [role="menu"]')) onExitTheater();
           break;
         case "c":
         case "C":
@@ -197,11 +207,12 @@ export function CinemaRoom({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [
     dialog,
+    onExitTheater,
     onToggleChat,
+    onToggleTheater,
     seekBy,
     setVolume,
     snapshot.volume,
-    toggleFullscreen,
     toggleMute,
     togglePause,
   ]);
@@ -211,11 +222,13 @@ export function CinemaRoom({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-x-clip">
-      <RoomTopBar
-        room={room}
-        statusText={status}
-        actions={<ChatButton open={chatOpen} unread={unread} onClick={onToggleChat} />}
-      />
+      {theater ? null : (
+        <RoomTopBar
+          room={room}
+          statusText={status}
+          actions={<ChatButton open={chatOpen} unread={unread} onClick={onToggleChat} />}
+        />
+      )}
 
       {sync.mismatch ? (
         <StageNotice
@@ -237,7 +250,11 @@ export function CinemaRoom({
       <RoomStage sync={sync} room={room} />
 
       <div className="shrink-0 bg-surface-1">
-        <PlayerControls bridge={bridge} trailing={<ShortcutsButton />} />
+        <PlayerControls
+          bridge={bridge}
+          onToggleTheater={onToggleTheater}
+          trailing={<ShortcutsButton />}
+        />
       </div>
     </div>
   );
