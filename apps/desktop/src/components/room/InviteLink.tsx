@@ -11,7 +11,7 @@ export function InviteLink({ room }: { room: RoomSummary }) {
   if (!link) {
     return (
       <p className="text-[11px] leading-4 text-ink-secondary">
-        The invitation link is only kept on the device that created the room.
+        The invite link is only on the device that created this room.
       </p>
     );
   }
