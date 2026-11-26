@@ -371,6 +371,8 @@ impl MpvManager {
             .arg("--demuxer-max-bytes=512MiB")
             .arg("--demuxer-readahead-secs=30")
             .arg("--msg-level=all=warn")
+            // Room card frames only need to be recognisable.
+            .arg("--screenshot-jpeg-quality=70")
             .arg("--title=ABSOLUTE-CINEMA")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -588,6 +590,17 @@ impl MpvManager {
         self.handle()?
             .command_with_timeout(
                 vec![json!("seek"), json!(position), json!(mode)],
+                CONTROL_TIMEOUT,
+            )
+            .await
+            .map(|_| ())
+    }
+
+    /// Writes the current video frame, without subtitles or on-screen text.
+    pub async fn screenshot(&self, path: &Path) -> Result<(), MpvError> {
+        self.handle()?
+            .command_with_timeout(
+                vec![json!("screenshot-to-file"), json!(path.to_string_lossy()), json!("video")],
                 CONTROL_TIMEOUT,
             )
             .await

@@ -1,6 +1,6 @@
 import { LogIn, Play, Plus, UserPlus } from "lucide-react";
 
-import { lobbySections } from "../../lib/rooms/lobby";
+import { lobbySections, remainingLabel } from "../../lib/rooms/lobby";
 import type { RoomSummary, RoomsTab } from "../../lib/rooms/types";
 import { useAppStore } from "../../stores/app-store";
 import { PageContainer, SectionHeader } from "../../components/layout/Page";
@@ -16,10 +16,19 @@ function Hero({ room }: { room: RoomSummary }) {
   const { openRoom } = useAppStore();
   const together = room.participantCount >= 2;
   const partner = room.partnerDisplayName ?? "your partner";
+  const remaining = remainingLabel(room.progress);
+  const watched =
+    remaining && room.progress
+      ? Math.round((room.progress.positionSec / room.progress.durationSec) * 100)
+      : null;
 
   return (
     <section aria-labelledby="hero-title" className={HERO}>
-      <RoomArt room={room} className="absolute inset-0 justify-end pr-[16%] text-[120px]" />
+      <RoomArt
+        room={room}
+        className="absolute inset-0 size-full"
+        placeholderClassName="justify-end pr-[16%] text-[120px]"
+      />
       <div className="relative flex w-[62%] min-w-0 flex-col justify-end bg-gradient-to-r from-black via-black/90 to-black/0 p-8 pr-16">
         <h1
           id="hero-title"
@@ -35,6 +44,21 @@ function Hero({ room }: { room: RoomSummary }) {
           <p className="truncate text-[12px] text-ink-secondary" title={room.lastMediaLabel}>
             {room.lastMediaLabel}
           </p>
+        ) : null}
+        {watched != null ? (
+          <div className="mt-3 flex max-w-[320px] items-center gap-3">
+            <div
+              role="progressbar"
+              aria-label="Watched"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={watched}
+              className="h-1 flex-1 overflow-hidden rounded-full bg-white/20"
+            >
+              <div className="h-full bg-ink" style={{ width: `${watched}%` }} />
+            </div>
+            <span className="shrink-0 text-[11px] text-ink-secondary">{remaining}</span>
+          </div>
         ) : null}
         <div className="mt-5">
           <Button

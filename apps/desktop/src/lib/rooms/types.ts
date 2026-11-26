@@ -7,6 +7,11 @@ export type RoomLifecycleState =
   | "live"
   | "reconnecting";
 
+export interface WatchProgress {
+  positionSec: number;
+  durationSec: number;
+}
+
 /** What the UI shows for a room: the local record merged with live server state. */
 export interface RoomSummary {
   id: string;
@@ -18,6 +23,7 @@ export interface RoomSummary {
   lastActiveAt: string;
   partnerDisplayName?: string;
   lastMediaLabel?: string;
+  progress?: WatchProgress;
   /** Only the device that created the room still has the raw invitation link. */
   inviteUrl: string | null;
   isHost: boolean;
@@ -26,6 +32,8 @@ export interface RoomSummary {
 
 /** The part of a room that is persisted locally (no secrets). */
 export interface StoredRoom {
+  /** Where this device last was in the room's film. */
+  progress?: WatchProgress;
   id: string;
   name: string;
   createdAt: string;

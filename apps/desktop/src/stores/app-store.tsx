@@ -28,8 +28,10 @@ import {
   type StoredRoom,
   type ToastMessage,
   type View,
+  type WatchProgress,
 } from "../lib/rooms/types";
 import { describeActivity } from "../lib/rooms/activity";
+import { captureSettled, deleteRoomArt } from "../hooks/use-room-art";
 import { isTauriRuntime, mpv } from "../lib/mpv";
 
 export const PREFERENCES_KEY = "ac.preferences.v1";
@@ -168,6 +170,7 @@ export interface AppStore {
   archiveRoom: (roomId: string) => void;
   unarchiveRoom: (roomId: string) => void;
   deleteRoom: (roomId: string) => void;
+  saveProgress: (roomId: string, progress: WatchProgress) => void;
   endRoom: (roomId: string) => Promise<void>;
   copyInvitation: (room: RoomSummary) => Promise<void>;
 
@@ -417,7 +420,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // is never proposed into another room.
   useEffect(() => {
     if (!currentRoomId || !isTauriRuntime()) return;
-    return () => void mpv.stop().catch(() => {});
+    // A frame being captured on the way out needs the engine a moment longer.
+    return () => void captureSettled().then(() => mpv.stop()).catch(() => {});
   }, [currentRoomId]);
 
   const liveRef = useRef(live);
@@ -701,8 +705,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [pushToast],
   );
 
+  const saveProgress = useCallback((roomId: string, progress: WatchProgress) => {
+    setStored((previous) =>
+      previous.map((room) => (room.id === roomId ? { ...room, progress } : room)),
+    );
+  }, []);
+
   const deleteRoom = useCallback(
     (roomId: string) => {
+      deleteRoomArt(roomId);
       setStored((previous) => previous.filter((room) => room.id !== roomId));
       setLive((previous) => omit(previous, roomId));
       setChatByRoom((previous) => omit(previous, roomId));
@@ -799,6 +810,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           partnerDisplayName: partner?.displayName,
           lastMediaLabel: state?.media?.kind === "local" ? state.media.name : undefined,
           inviteUrl: invites[room.id] ?? null,
+          progress: room.progress,
           isHost: room.isHost,
           archived: room.archived,
         };
@@ -841,6 +853,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     archiveRoom,
     unarchiveRoom,
     deleteRoom,
+    saveProgress,
     endRoom,
     copyInvitation,
     sendChatMessage,

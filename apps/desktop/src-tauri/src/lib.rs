@@ -1,6 +1,7 @@
 mod commands;
 pub mod media;
 
+use commands::art::{room_art_capture, room_art_delete, room_art_read};
 use commands::credentials::{credential_delete, credential_get, credential_set};
 use commands::media::media_fingerprint;
 use commands::mpv::{
@@ -37,6 +38,9 @@ pub fn run() {
             credential_set,
             credential_delete,
             media_fingerprint,
+            room_art_capture,
+            room_art_read,
+            room_art_delete,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ABSOLUTE-CINEMA");

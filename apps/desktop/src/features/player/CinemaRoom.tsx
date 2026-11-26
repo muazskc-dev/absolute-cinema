@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Keyboard } from "lucide-react";
 
 import { useMpvBridge } from "../../hooks/use-mpv-bridge";
+import { useCaptureRoomArt } from "../../hooks/use-room-art";
 import { useRoomSync, type RoomSync } from "../../hooks/use-room-sync";
 import { shortError } from "../../lib/format";
 import type { RoomSummary } from "../../lib/rooms/types";
@@ -128,6 +129,7 @@ export function CinemaRoom({
 }) {
   const sync = useRoomSync(room.id, useMpvBridge());
   const bridge = sync.bridge;
+  useCaptureRoomArt(room.id, bridge, sync.inSync);
   const { dialog, live, me, connection } = useAppStore();
 
   const {
