@@ -15,8 +15,8 @@ export function useVideoHost(
   // source; otherwise whatever the page draws there stays visible.
   const videoActive =
     tauri && snapshot.running && snapshot.embedded && Boolean(snapshot.path);
-  // The host sits above the webview, so it steps aside for dialogs, menus and
-  // the chat drawer instead of hiding them.
+  // The host sits above the webview, so it steps aside for dialogs and menus
+  // instead of hiding them.
   const showVideo = videoActive && !overlayOpen;
 
   useEffect(() => {

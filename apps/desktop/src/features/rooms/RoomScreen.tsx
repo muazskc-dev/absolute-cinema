@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArchiveRestore, Moon, Unplug } from "lucide-react";
 
 import { useAppStore } from "../../stores/app-store";
@@ -6,15 +6,27 @@ import { PageContainer } from "../../components/layout/Page";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Notice } from "../../components/ui/Notice";
-import { ChatDrawer } from "../chat/ChatDrawer";
+import { ChatPanel } from "../chat/ChatPanel";
 import { CinemaRoom } from "../player/CinemaRoom";
 import { WaitingRoom } from "./WaitingRoom";
 
 export function RoomScreen({ roomId }: { roomId: string }) {
-  const { rooms, navigate, unarchiveRoom } = useAppStore();
-  const [chatOpen, setChatOpen] = useState(false);
+  const { rooms, navigate, unarchiveRoom, chatByRoom } = useAppStore();
+  // null until the user chooses; the watch screen starts with chat open.
+  const [chatChoice, setChatChoice] = useState<boolean | null>(null);
+  const [seen, setSeen] = useState(0);
 
   const room = rooms.find((candidate) => candidate.id === roomId);
+  const inCinema = room?.status === "live" || room?.status === "reconnecting";
+  const chatOpen = chatChoice ?? inCinema;
+  const partnerMessages = (chatByRoom[roomId] ?? []).filter(
+    (message) => message.author === "partner",
+  ).length;
+  const unread = chatOpen ? 0 : Math.max(0, partnerMessages - seen);
+
+  useEffect(() => {
+    if (chatOpen) setSeen(partnerMessages);
+  }, [chatOpen, partnerMessages]);
 
   if (!room) {
     return (
@@ -81,31 +93,29 @@ export function RoomScreen({ roomId }: { roomId: string }) {
     );
   }
 
-  const inCinema = room.status === "live" || room.status === "reconnecting";
+  const toggleChat = () => setChatChoice(!chatOpen);
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="flex h-full min-h-0">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
         {inCinema ? (
           <CinemaRoom
             room={room}
             chatOpen={chatOpen}
-            onToggleChat={() => setChatOpen((open) => !open)}
+            unread={unread}
+            onToggleChat={toggleChat}
           />
         ) : (
           <WaitingRoom
             room={room}
             chatOpen={chatOpen}
-            onOpenChat={() => setChatOpen(true)}
+            unread={unread}
+            onToggleChat={toggleChat}
           />
         )}
       </div>
 
-      <ChatDrawer
-        room={room}
-        open={chatOpen}
-        onClose={() => setChatOpen(false)}
-      />
+      {chatOpen ? <ChatPanel room={room} onClose={() => setChatChoice(false)} /> : null}
     </div>
   );
 }

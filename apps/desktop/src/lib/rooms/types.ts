@@ -81,7 +81,8 @@ export interface Preferences {
 
 export interface ChatMessage {
   id: string;
-  author: "you" | "partner";
+  /** "activity" lines are made locally and never sent anywhere. */
+  author: "you" | "partner" | "activity";
   body: string;
   at: string;
 }

@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   LogOut,
-  MessageSquare,
   UserPlus,
 } from "lucide-react";
 
@@ -13,6 +12,7 @@ import {
 import type { RoomSummary } from "../../lib/rooms/types";
 import { useAppStore } from "../../stores/app-store";
 import { RoomTopBar } from "../player/RoomTopBar";
+import { ChatButton } from "../chat/ChatPanel";
 import { InviteLink } from "../../components/room/InviteLink";
 import { ParticipantIndicator } from "../../components/room/ParticipantIndicator";
 import { RoomStatus } from "../../components/room/RoomStatus";
@@ -55,32 +55,23 @@ const STEPS = [
 export function WaitingRoom({
   room,
   chatOpen,
-  onOpenChat,
+  unread,
+  onToggleChat,
 }: {
   room: RoomSummary;
   chatOpen: boolean;
-  onOpenChat: () => void;
+  unread: number;
+  onToggleChat: () => void;
 }) {
   const { endRoom, chatByRoom } = useAppStore();
-  const messageCount = chatByRoom[room.id]?.length ?? 0;
+  const messageCount = (chatByRoom[room.id] ?? []).filter((m) => m.author !== "activity").length;
 
   return (
     <>
       <RoomTopBar
         room={room}
         statusText="Waiting for a second person"
-        actions={
-          <Button
-            size="sm"
-            pill
-            variant={chatOpen ? "secondary" : "ghost"}
-            icon={<MessageSquare size={14} />}
-            onClick={onOpenChat}
-            aria-expanded={chatOpen}
-          >
-            Chat
-          </Button>
-        }
+        actions={<ChatButton open={chatOpen} unread={unread} onClick={onToggleChat} />}
       />
     <div className="mx-auto w-full max-w-[1180px] px-6 py-6">
 
@@ -113,16 +104,6 @@ export function WaitingRoom({
                       Invitation link
                     </p>
                     <InviteLink room={room} />
-                  </div>
-
-                  <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line-subtle pt-5">
-                    <Button
-                      variant="secondary"
-                      icon={<MessageSquare size={15} />}
-                      onClick={onOpenChat}
-                    >
-                      Open chat
-                    </Button>
                   </div>
 
                 </>

@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 
 // The native video host sits above the webview, so anything the UI draws over
 // the video area is hidden behind it. These are the app's overlay surfaces:
-// modal dialogs, popovers, context menus, and the open chat drawer.
-const OVERLAY_SELECTOR =
-  '[role="dialog"], [role="menu"], aside[aria-hidden="false"]';
+// modal dialogs, popovers and context menus.
+const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"]';
 
 /** True while any overlay surface is mounted. */
 export function useOverlayOpen(): boolean {
@@ -25,7 +24,7 @@ export function useOverlayOpen(): boolean {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["role", "aria-hidden"],
+      attributeFilter: ["role"],
     });
     return () => {
       observer.disconnect();

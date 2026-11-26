@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Keyboard, MessageSquare } from "lucide-react";
+import { AlertTriangle, Keyboard } from "lucide-react";
 
 import { useMpvBridge } from "../../hooks/use-mpv-bridge";
 import { useRoomSync, type RoomSync } from "../../hooks/use-room-sync";
@@ -9,6 +9,7 @@ import { useAppStore } from "../../stores/app-store";
 import { Button } from "../../components/ui/Button";
 import { Popover } from "../../components/ui/Popover";
 import { Kbd } from "../../components/ui/Primitives";
+import { ChatButton } from "../chat/ChatPanel";
 import { PlayerControls } from "./PlayerControls";
 import { RoomStage } from "./RoomStage";
 import { RoomTopBar } from "./RoomTopBar";
@@ -110,10 +111,12 @@ function StageNotice({ text, action }: { text: string; action: { label: string; 
 export function CinemaRoom({
   room,
   chatOpen,
+  unread,
   onToggleChat,
 }: {
   room: RoomSummary;
   chatOpen: boolean;
+  unread: number;
   onToggleChat: () => void;
 }) {
   const sync = useRoomSync(room.id, useMpvBridge());
@@ -211,18 +214,7 @@ export function CinemaRoom({
       <RoomTopBar
         room={room}
         statusText={status}
-        actions={
-          <Button
-            size="sm"
-            pill
-            variant={chatOpen ? "secondary" : "ghost"}
-            icon={<MessageSquare size={14} />}
-            onClick={onToggleChat}
-            aria-expanded={chatOpen}
-          >
-            Chat
-          </Button>
-        }
+        actions={<ChatButton open={chatOpen} unread={unread} onClick={onToggleChat} />}
       />
 
       {sync.mismatch ? (

@@ -28,6 +28,7 @@ import {
   type ToastMessage,
   type View,
 } from "../lib/rooms/types";
+import { describeActivity } from "../lib/rooms/activity";
 
 export const PREFERENCES_KEY = "ac.preferences.v1";
 const ROOMS_KEY = "ac.rooms.v2";
@@ -158,7 +159,6 @@ export interface AppStore {
   copyInvitation: (room: RoomSummary) => Promise<void>;
 
   sendChatMessage: (roomId: string, body: string) => void;
-  clearChat: (roomId: string) => void;
 
   /** Send a protocol event on the room socket. False when not connected. */
   syncSend: (event: string, data: unknown, requestId?: string) => boolean;
@@ -358,6 +358,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const currentRoomRef = useRef<string | null>(null);
   currentRoomRef.current = currentRoomId;
 
+  const liveRef = useRef(live);
+  liveRef.current = live;
+
   const handleRoomEvent = useCallback(
     (message: ServerMessage) => {
       const roomId = currentRoomRef.current;
@@ -401,6 +404,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
           break;
         case "playback.state": {
           const { reason: _reason, ...timeline } = message.data;
+          const before = liveRef.current[roomId];
+          const actor = timeline.controllerId;
+          if (before && actor && actor !== meRef.current?.userId) {
+            const who = before.members.find((m) => m.userId === actor)?.displayName;
+            const body = describeActivity(before.timeline, message.data, who ?? "Your partner");
+            if (body) {
+              const id = `act-${timeline.revision}`;
+              const at = new Date().toISOString();
+              setChatByRoom((previous) => {
+                const list = previous[roomId] ?? [];
+                return list.some((m) => m.id === id)
+                  ? previous
+                  : { ...previous, [roomId]: [...list, { id, author: "activity", body, at }] };
+              });
+            }
+          }
           patchLive(roomId, (c) => ({ ...c, timeline }));
           break;
         }
@@ -675,10 +694,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [pushToast, syncSend],
   );
 
-  const clearChat = useCallback((roomId: string) => {
-    setChatByRoom((previous) => ({ ...previous, [roomId]: [] }));
-  }, []);
-
   const updatePreferences = useCallback((patch: Partial<Preferences>) => {
     setPreferences((previous) => ({ ...previous, ...patch }));
   }, []);
@@ -764,7 +779,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     endRoom,
     copyInvitation,
     sendChatMessage,
-    clearChat,
     syncSend,
     serverNow,
     pushToast,
