@@ -128,7 +128,7 @@ export function ChatDrawer({
             compact
             icon={<MessageSquare size={16} />}
             title="No messages yet"
-            description="Say something to the other participant. This prototype keeps the conversation in local memory only."
+            description="Say something to the other participant. Messages are kept for the life of the room."
           />
         ) : (
           <ul className="flex flex-col gap-3" aria-label="Chat messages">

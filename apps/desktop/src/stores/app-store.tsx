@@ -3,14 +3,17 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import type { MediaDescriptor, ServerMessage } from "@absolute-cinema/protocol";
 
+import { API_URL, ApiError, api, parseInviteLink } from "../lib/api";
 import { copyText } from "../lib/clipboard";
-import { invitationLink } from "../lib/rooms/invite";
-import { seedRooms } from "../lib/rooms/seed";
+import { credentials } from "../lib/credentials";
+import { SyncClient, type Connection } from "../lib/sync-client";
 import {
   isRoomActive,
   type ChatMessage,
@@ -19,12 +22,15 @@ import {
   type JoinOutcome,
   type Preferences,
   type RoomLifecycleState,
+  type RoomLive,
   type RoomSummary,
+  type StoredRoom,
   type ToastMessage,
   type View,
 } from "../lib/rooms/types";
 
 export const PREFERENCES_KEY = "ac.preferences.v1";
+const ROOMS_KEY = "ac.rooms.v2";
 
 export const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const SUBTITLE_SCALES = [0.8, 1, 1.2, 1.4, 1.6] as const;
@@ -110,28 +116,19 @@ export function loadPreferences(): Preferences {
   }
 }
 
-function randomId(prefix: string): string {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  const token = Array.from(bytes, (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  return `${prefix}-${token}`;
+function randomHex(bytes = 8): string {
+  const buffer = new Uint8Array(bytes);
+  crypto.getRandomValues(buffer);
+  return Array.from(buffer, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function makeInvitationCode(existing: Set<string>): string {
-  for (let attempt = 0; attempt < 24; attempt += 1) {
-    const bytes = new Uint8Array(4);
-    crypto.getRandomValues(bytes);
-    const code = `AC-${Array.from(
-      bytes,
-      (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length],
-    ).join("")}`;
-    if (!existing.has(code)) return code;
+function loadStoredRooms(): StoredRoom[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(ROOMS_KEY) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as StoredRoom[]) : [];
+  } catch {
+    return [];
   }
-  return `AC-${Date.now().toString(36).toUpperCase().slice(-4)}`;
 }
 
 const STATUS_RANK: Record<RoomLifecycleState, number> = {
@@ -142,6 +139,12 @@ const STATUS_RANK: Record<RoomLifecycleState, number> = {
   dormant: 4,
 };
 
+export interface Identity {
+  userId: string;
+  displayName: string;
+  token: string;
+}
+
 export interface AppStore {
   view: View;
   rooms: RoomSummary[];
@@ -151,31 +154,30 @@ export interface AppStore {
   dialog: DialogState;
   toasts: ToastMessage[];
   chatByRoom: Record<string, ChatMessage[]>;
+  me: Identity | null;
+  connection: Connection;
+  /** Latest server state per room. */
+  live: Record<string, RoomLive>;
 
   navigate: (view: View) => void;
   openDialog: (dialog: NonNullable<DialogState>) => void;
   closeDialog: () => void;
 
   openRoom: (roomId: string) => void;
-  wakeRoom: (roomId: string) => void;
-  createRoom: (input: CreateRoomInput) => RoomSummary;
-  findRoomByInvitation: (code: string) => RoomSummary | undefined;
-  joinRoom: (roomId: string, password?: string) => JoinOutcome;
-  renameRoom: (roomId: string, name: string) => void;
-  setRoomPassword: (roomId: string, password: string | null) => void;
+  createRoom: (input: CreateRoomInput) => Promise<void>;
+  joinByInvite: (link: string) => Promise<JoinOutcome>;
   archiveRoom: (roomId: string) => void;
   unarchiveRoom: (roomId: string) => void;
   deleteRoom: (roomId: string) => void;
-
-  simulatePartnerJoin: (roomId: string) => void;
-  simulateDisconnect: (roomId: string) => void;
-  simulateReconnect: (roomId: string) => void;
-  endRoom: (roomId: string) => void;
-
+  endRoom: (roomId: string) => Promise<void>;
   copyInvitation: (room: RoomSummary) => Promise<void>;
 
   sendChatMessage: (roomId: string, body: string) => void;
   clearChat: (roomId: string) => void;
+
+  /** Send a protocol event on the room socket. False when not connected. */
+  syncSend: (event: string, data: unknown, requestId?: string) => boolean;
+  serverNow: () => number;
 
   pushToast: (message: string, kind?: ToastMessage["kind"]) => void;
   dismissToast: (id: string) => void;
@@ -186,9 +188,15 @@ export interface AppStore {
 
 const AppStoreContext = createContext<AppStore | null>(null);
 
+const wsUrl = `${API_URL.replace(/^http/, "ws")}/v1/ws`;
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<View>({ kind: "home" });
-  const [rooms, setRooms] = useState<RoomSummary[]>(() => seedRooms());
+  const [stored, setStored] = useState<StoredRoom[]>(() => loadStoredRooms());
+  const [live, setLive] = useState<Record<string, RoomLive>>({});
+  const [invites, setInvites] = useState<Record<string, string>>({});
+  const [me, setMe] = useState<Identity | null>(null);
+  const [connection, setConnection] = useState<Connection>("closed");
   const [preferences, setPreferences] =
     useState<Preferences>(() => loadPreferences());
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -197,8 +205,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     {},
   );
 
-  const roomsRef = useRef(rooms);
-  roomsRef.current = rooms;
+  const clientRef = useRef<SyncClient | null>(null);
+  const meRef = useRef<Identity | null>(null);
+  meRef.current = me;
+  const identityPromise = useRef<Promise<Identity> | null>(null);
 
   const timers = useRef<Set<number>>(new Set());
   const schedule = useCallback((action: () => void, delay: number) => {
@@ -227,6 +237,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [preferences]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ROOMS_KEY, JSON.stringify(stored));
+    } catch {
+      // Room history is a convenience; the server is the source of truth.
+    }
+  }, [stored]);
+
   const navigate = useCallback((next: View) => {
     setDialog(null);
     setView(next);
@@ -244,7 +262,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const pushToast = useCallback(
     (message: string, kind: ToastMessage["kind"] = "info") => {
-      const toast: ToastMessage = { id: randomId("toast"), message, kind };
+      const toast: ToastMessage = { id: `toast-${randomHex()}`, message, kind };
       setToasts((previous) => [...previous.slice(-2), toast]);
       schedule(() => {
         setToasts((previous) =>
@@ -255,12 +273,261 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [schedule],
   );
 
+  // ---- identity -----------------------------------------------------------
+
+  const ensureIdentity = useCallback((): Promise<Identity> => {
+    identityPromise.current ??= (async () => {
+      const saved = await credentials.get("device").catch(() => null);
+      if (saved) {
+        try {
+          const value = JSON.parse(saved) as Identity;
+          if (value.token && value.userId) return value;
+        } catch {
+          // Fall through and create a fresh identity.
+        }
+      }
+      const guest = await api.guest(`Guest ${1000 + Math.floor(Math.random() * 9000)}`);
+      const identity: Identity = {
+        userId: guest.userId,
+        displayName: guest.displayName,
+        token: guest.deviceToken,
+      };
+      await credentials.set("device", JSON.stringify(identity));
+      return identity;
+    })().catch((error) => {
+      identityPromise.current = null;
+      throw error;
+    });
+    return identityPromise.current;
+  }, []);
+
+  /** Run an authenticated call; if the server forgot this device, start over once. */
+  const authed = useCallback(
+    async <T,>(call: (identity: Identity) => Promise<T>): Promise<T> => {
+      try {
+        const identity = await ensureIdentity();
+        setMe(identity);
+        return await call(identity);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "unauthenticated") throw error;
+        await credentials.delete("device").catch(() => undefined);
+        identityPromise.current = null;
+        const identity = await ensureIdentity();
+        setMe(identity);
+        return call(identity);
+      }
+    },
+    [ensureIdentity],
+  );
+
+  // ---- server events ------------------------------------------------------
+
+  const touchRoom = useCallback((roomId: string) => {
+    const now = new Date().toISOString();
+    setStored((previous) =>
+      previous.map((room) => (room.id === roomId ? { ...room, lastActiveAt: now } : room)),
+    );
+  }, []);
+
+  const patchLive = useCallback(
+    (roomId: string, patch: (current: RoomLive) => RoomLive) => {
+      setLive((previous) => {
+        const current = previous[roomId];
+        return current ? { ...previous, [roomId]: patch(current) } : previous;
+      });
+    },
+    [],
+  );
+
+  const toChat = useCallback(
+    (m: { id: string; senderId: string; content: string; createdAt: number }): ChatMessage => ({
+      id: m.id,
+      author: m.senderId === meRef.current?.userId ? "you" : "partner",
+      body: m.content,
+      at: new Date(m.createdAt).toISOString(),
+    }),
+    [],
+  );
+
+  const applySnapshot = useCallback(
+    (data: Extract<ServerMessage, { event: "room.snapshot" }>["data"]) => {
+      const { room, members, media, timeline, recentMessages } = data;
+      setLive((previous) => ({
+        ...previous,
+        [room.id]: {
+          members,
+          timeline,
+          media,
+          readyBy: previous[room.id]?.readyBy ?? [],
+          mismatchedBy: previous[room.id]?.mismatchedBy ?? [],
+          ended: false,
+        },
+      }));
+      setChatByRoom((previous) => ({ ...previous, [room.id]: recentMessages.map(toChat) }));
+    },
+    [toChat],
+  );
+
+  // Room-scoped events carry no room id: the socket follows exactly one room.
+  const currentRoomId = view.kind === "room" ? view.roomId : null;
+  const currentRoomRef = useRef<string | null>(null);
+  currentRoomRef.current = currentRoomId;
+
+  const handleRoomEvent = useCallback(
+    (message: ServerMessage) => {
+      const roomId = currentRoomRef.current;
+      if (message.event === "room.snapshot") return applySnapshot(message.data);
+      if (message.event === "error") {
+        if (message.data.code !== "stale_revision") {
+          pushToast(message.data.message, "error");
+        }
+        return;
+      }
+      if (!roomId) return;
+      switch (message.event) {
+        case "room.member.joined":
+          patchLive(roomId, (c) => ({
+            ...c,
+            members: [...c.members.filter((m) => m.userId !== message.data.member.userId), message.data.member],
+          }));
+          pushToast(`${message.data.member.displayName} joined the room.`);
+          break;
+        case "room.member.left":
+          patchLive(roomId, (c) => ({
+            ...c,
+            members: c.members.filter((m) => m.userId !== message.data.userId),
+            readyBy: c.readyBy.filter((id) => id !== message.data.userId),
+          }));
+          break;
+        case "room.closed":
+          patchLive(roomId, (c) => ({ ...c, ended: true }));
+          pushToast("This room has ended.");
+          setView({ kind: "history" });
+          break;
+        case "media.proposed":
+          patchLive(roomId, (c) => ({ ...c, media: message.data, readyBy: [], mismatchedBy: [] }));
+          break;
+        case "media.state":
+          patchLive(roomId, (c) => ({
+            ...c,
+            readyBy: message.data.readyBy,
+            mismatchedBy: message.data.mismatchedBy,
+          }));
+          break;
+        case "playback.state": {
+          const { reason: _reason, ...timeline } = message.data;
+          patchLive(roomId, (c) => ({ ...c, timeline }));
+          break;
+        }
+        case "chat.message":
+          setChatByRoom((previous) => {
+            const list = previous[roomId] ?? [];
+            return list.some((m) => m.id === message.data.id)
+              ? previous
+              : { ...previous, [roomId]: [...list, toChat(message.data)] };
+          });
+          touchRoom(roomId);
+          break;
+        default:
+          break;
+      }
+    },
+    [applySnapshot, patchLive, pushToast, toChat, touchRoom],
+  );
+
+  const handlerRef = useRef(handleRoomEvent);
+  handlerRef.current = handleRoomEvent;
+
+  // Start the socket once an identity exists; it follows the room being viewed.
+  useEffect(() => {
+    let disposed = false;
+    authed(async (identity) => identity)
+      .then(() => {
+        if (disposed) return;
+        const client = new SyncClient({
+          url: wsUrl,
+          getTicket: () => authed((i) => api.wsTicket(i.token)).then((t) => t.ticket),
+          onMessage: (message) => handlerRef.current(message),
+          onConnection: setConnection,
+        });
+        clientRef.current = client;
+        client.setRoom(currentRoomRef.current);
+        client.start();
+      })
+      .catch(() => {
+        // Offline at launch: rooms still list from local history; actions report errors.
+      });
+    return () => {
+      disposed = true;
+      clientRef.current?.stop();
+      clientRef.current = null;
+    };
+  }, [authed]);
+
+  useEffect(() => {
+    clientRef.current?.setRoom(currentRoomId);
+  }, [currentRoomId, me]);
+
+  // Refresh known rooms from the server once the identity is ready.
+  const refreshed = useRef(false);
+  useEffect(() => {
+    if (!me || refreshed.current) return;
+    refreshed.current = true;
+    void (async () => {
+      const invitesFound: Record<string, string> = {};
+      await Promise.all(
+        loadStoredRooms().map(async (room) => {
+          const link = await credentials.get(`invite:${room.id}`).catch(() => null);
+          if (link) invitesFound[room.id] = link;
+          try {
+            const detail = await api.getRoom(me.token, room.id);
+            setLive((previous) => ({
+              ...previous,
+              [room.id]: {
+                members: detail.room.members,
+                timeline: detail.timeline,
+                media: detail.media,
+                readyBy: [],
+                mismatchedBy: [],
+                ended: detail.room.status === "ended",
+              },
+            }));
+          } catch (error) {
+            if (error instanceof ApiError && error.code !== "network") {
+              setLive((previous) => ({ ...previous, [room.id]: endedLive(previous[room.id]) }));
+            }
+          }
+        }),
+      );
+      setInvites(invitesFound);
+    })();
+  }, [me]);
+
+  // ---- rooms --------------------------------------------------------------
+
+  const remember = useCallback(
+    (id: string, name: string, createdAt: string, isHost: boolean) => {
+      setStored((previous) => [
+        { id, name, createdAt, lastActiveAt: new Date().toISOString(), isHost, archived: false },
+        ...previous.filter((room) => room.id !== id),
+      ]);
+    },
+    [],
+  );
+
   const copyInvitation = useCallback(
     async (room: RoomSummary) => {
-      const copied = await copyText(invitationLink(room.invitationCode));
+      if (!room.inviteUrl) {
+        pushToast(
+          "The invitation link is only kept on the device that created the room.",
+          "error",
+        );
+        return;
+      }
+      const copied = await copyText(room.inviteUrl);
       pushToast(
         copied
-          ? "Demo invitation copied. It is not a real server token yet."
+          ? "Invitation link copied."
           : "Could not copy the invitation. Select the link and copy it manually.",
         copied ? "info" : "error",
       );
@@ -268,244 +535,90 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [pushToast],
   );
 
-  const wakeRoom = useCallback(
-    (roomId: string) => {
-      const room = roomsRef.current.find((candidate) => candidate.id === roomId);
-      if (!room) {
-        pushToast("This room is no longer in local history.", "error");
-        return;
-      }
-      if (room.archived) {
-        pushToast("Unarchive this room before waking it.", "error");
-        return;
-      }
-      if (room.status !== "dormant") {
-        setView({ kind: "room", roomId });
-        return;
-      }
-
-      setRooms((previous) =>
-        previous.map((candidate) =>
-          candidate.id === roomId
-            ? {
-                ...candidate,
-                status: "waking",
-                participantCount: 1,
-                lastActiveAt: new Date().toISOString(),
-              }
-            : candidate,
-        ),
-      );
-      setView({ kind: "room", roomId });
-
-      schedule(() => {
-        setRooms((previous) =>
-          previous.map((candidate) =>
-            candidate.id === roomId && candidate.status === "waking"
-              ? {
-                  ...candidate,
-                  status: "waiting",
-                  participantCount: 1,
-                  lastActiveAt: new Date().toISOString(),
-                }
-              : candidate,
-          ),
-        );
-      }, 900);
-    },
-    [pushToast, schedule],
-  );
-
   const openRoom = useCallback(
     (roomId: string) => {
-      const room = roomsRef.current.find((candidate) => candidate.id === roomId);
-      if (!room) {
-        pushToast("This room is no longer in local history.", "error");
+      if (live[roomId]?.ended) {
+        pushToast("This room has ended. Start a new one from Home.", "error");
         return;
       }
-      if (room.status === "dormant") {
-        wakeRoom(roomId);
-        return;
-      }
+      touchRoom(roomId);
       setView({ kind: "room", roomId });
     },
-    [pushToast, wakeRoom],
+    [live, pushToast, touchRoom],
   );
 
   const createRoom = useCallback(
-    ({ name, password }: CreateRoomInput) => {
-      const existingCodes = new Set(
-        roomsRef.current.map((room) => room.invitationCode),
-      );
-      const now = new Date().toISOString();
-      const room: RoomSummary = {
-        id: randomId("room"),
-        name: name.trim() || "Untitled room",
-        status: "waiting",
-        participantCount: 1,
-        maxParticipants: 2,
-        isPasswordProtected: password != null && password.length > 0,
-        createdAt: now,
-        lastActiveAt: now,
-        invitationCode: makeInvitationCode(existingCodes),
-        archived: false,
-        demoPassword:
-          password != null && password.length > 0 ? password : null,
-        isDemo: true,
-        partnerDisplayName: undefined,
-        lastMediaLabel: undefined,
-      };
-
-      setRooms((previous) => [room, ...previous]);
+    async ({ name }: CreateRoomInput) => {
+      const created = await authed((identity) => api.createRoom(identity.token, name));
+      const { room, inviteUrl } = created;
+      await credentials.set(`invite:${room.id}`, inviteUrl).catch(() => undefined);
+      setInvites((previous) => ({ ...previous, [room.id]: inviteUrl }));
+      remember(room.id, room.name, room.createdAt, true);
+      setLive((previous) => ({
+        ...previous,
+        [room.id]: {
+          members: room.members,
+          timeline: emptyTimeline(),
+          media: null,
+          readyBy: [],
+          mismatchedBy: [],
+          ended: false,
+        },
+      }));
       setDialog(null);
       setView({ kind: "room", roomId: room.id });
-
       if (preferences.copyInvitationOnCreate) {
-        void copyText(invitationLink(room.invitationCode)).then((copied) => {
-          pushToast(
-            copied
-              ? "Room created. Demo invitation copied."
-              : "Room created. Copy the invitation from the waiting room.",
-            copied ? "info" : "error",
-          );
-        });
-      } else {
+        const copied = await copyText(inviteUrl);
         pushToast(
-          "Room created. Invite the other participant from the waiting room.",
+          copied
+            ? "Room created. Invitation link copied."
+            : "Room created. Copy the invitation from the waiting room.",
+          copied ? "info" : "error",
         );
+      } else {
+        pushToast("Room created. Invite the other participant from the waiting room.");
       }
-
-      return room;
     },
-    [preferences.copyInvitationOnCreate, pushToast],
+    [authed, preferences.copyInvitationOnCreate, pushToast, remember],
   );
 
-  const findRoomByInvitation = useCallback((code: string) => {
-    return roomsRef.current.find(
-      (room) => room.invitationCode.toUpperCase() === code.toUpperCase(),
-    );
-  }, []);
-
-  const joinRoom = useCallback(
-    (roomId: string, password?: string): JoinOutcome => {
-      const room = roomsRef.current.find((candidate) => candidate.id === roomId);
-      if (!room) return { ok: false, reason: "unavailable" };
-      if (room.archived) return { ok: false, reason: "archived" };
-      if (room.status === "live" || room.participantCount >= 2) {
-        return { ok: false, reason: "full" };
-      }
-      if (room.isPasswordProtected && room.demoPassword !== password) {
-        return { ok: false, reason: "password" };
-      }
-
-      const now = new Date().toISOString();
-
-      if (room.status === "dormant") {
-        setRooms((previous) =>
-          previous.map((candidate) =>
-            candidate.id === roomId
-              ? {
-                  ...candidate,
-                  status: "waking",
-                  participantCount: 1,
-                  lastActiveAt: now,
-                }
-              : candidate,
-          ),
+  const joinByInvite = useCallback(
+    async (link: string): Promise<JoinOutcome> => {
+      const parsed = parseInviteLink(link);
+      if (!parsed) return { ok: false, message: "That is not a valid invitation link." };
+      try {
+        const detail = await authed((identity) =>
+          api.joinRoom(identity.token, parsed.roomId, parsed.inviteToken),
         );
+        const { room } = detail;
+        remember(room.id, room.name, room.createdAt, false);
+        setLive((previous) => ({
+          ...previous,
+          [room.id]: {
+            members: room.members,
+            timeline: detail.timeline,
+            media: detail.media,
+            readyBy: [],
+            mismatchedBy: [],
+            ended: false,
+          },
+        }));
         setDialog(null);
-        setView({ kind: "room", roomId });
-        schedule(() => {
-          setRooms((previous) =>
-            previous.map((candidate) =>
-              candidate.id === roomId && candidate.status === "waking"
-                ? {
-                    ...candidate,
-                    status: "waiting",
-                    participantCount: 1,
-                    lastActiveAt: new Date().toISOString(),
-                  }
-                : candidate,
-            ),
-          );
-        }, 900);
+        setView({ kind: "room", roomId: room.id });
         return { ok: true };
+      } catch (error) {
+        return { ok: false, message: joinMessage(error) };
       }
-
-      if (room.status === "waking") {
-        setDialog(null);
-        setView({ kind: "room", roomId });
-        return { ok: true };
-      }
-
-      setRooms((previous) =>
-        previous.map((candidate) =>
-          candidate.id === roomId
-            ? {
-                ...candidate,
-                status: "live",
-                participantCount: 2,
-                partnerDisplayName:
-                  candidate.partnerDisplayName ?? "Partner",
-                lastActiveAt: now,
-              }
-            : candidate,
-        ),
-      );
-      setDialog(null);
-      setView({ kind: "room", roomId });
-      return { ok: true };
     },
-    [schedule],
-  );
-
-  const renameRoom = useCallback(
-    (roomId: string, name: string) => {
-      const trimmed = name.trim();
-      if (!trimmed) return;
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId ? { ...room, name: trimmed } : room,
-        ),
-      );
-      pushToast("Room renamed.");
-    },
-    [pushToast],
-  );
-
-  const setRoomPassword = useCallback(
-    (roomId: string, password: string | null) => {
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId
-            ? {
-                ...room,
-                isPasswordProtected: password != null && password.length > 0,
-                demoPassword:
-                  password != null && password.length > 0 ? password : null,
-              }
-            : room,
-        ),
-      );
-      pushToast(
-        password
-          ? "Demo password updated. It is kept in memory only."
-          : "Password protection removed.",
-      );
-    },
-    [pushToast],
+    [authed, remember],
   );
 
   const archiveRoom = useCallback(
     (roomId: string) => {
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId ? { ...room, archived: true } : room,
-        ),
+      setStored((previous) =>
+        previous.map((room) => (room.id === roomId ? { ...room, archived: true } : room)),
       );
-      if (view.kind === "room" && view.roomId === roomId) {
-        setView({ kind: "history" });
-      }
+      if (view.kind === "room" && view.roomId === roomId) setView({ kind: "history" });
       pushToast("Room archived. It stays recoverable in Room history.");
     },
     [pushToast, view],
@@ -513,10 +626,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const unarchiveRoom = useCallback(
     (roomId: string) => {
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId ? { ...room, archived: false } : room,
-        ),
+      setStored((previous) =>
+        previous.map((room) => (room.id === roomId ? { ...room, archived: false } : room)),
       );
       pushToast("Room restored to Room history.");
     },
@@ -525,113 +636,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteRoom = useCallback(
     (roomId: string) => {
-      setRooms((previous) => previous.filter((room) => room.id !== roomId));
-      setChatByRoom((previous) => {
-        if (!(roomId in previous)) return previous;
-        const next = { ...previous };
-        delete next[roomId];
-        return next;
-      });
+      setStored((previous) => previous.filter((room) => room.id !== roomId));
+      setLive((previous) => omit(previous, roomId));
+      setChatByRoom((previous) => omit(previous, roomId));
+      void credentials.delete(`invite:${roomId}`).catch(() => undefined);
       setDialog(null);
       setView({ kind: "history" });
-      pushToast("Room deleted from local history.");
-    },
-    [pushToast],
-  );
-
-  const simulatePartnerJoin = useCallback(
-    (roomId: string) => {
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId && room.status === "waiting"
-            ? {
-                ...room,
-                status: "live",
-                participantCount: 2,
-                partnerDisplayName: room.partnerDisplayName ?? "Partner",
-                lastActiveAt: new Date().toISOString(),
-              }
-            : room,
-        ),
-      );
-      pushToast("Partner joined. This is a local demo transition.");
-    },
-    [pushToast],
-  );
-
-  const simulateDisconnect = useCallback(
-    (roomId: string) => {
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId && room.status === "live"
-            ? {
-                ...room,
-                status: "reconnecting",
-                participantCount: 1,
-                lastActiveAt: new Date().toISOString(),
-              }
-            : room,
-        ),
-      );
-      pushToast("Partner connection lost. Reconnection grace is a demo state.");
-    },
-    [pushToast],
-  );
-
-  const simulateReconnect = useCallback(
-    (roomId: string) => {
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId && room.status === "reconnecting"
-            ? {
-                ...room,
-                status: "live",
-                participantCount: 2,
-                partnerDisplayName: room.partnerDisplayName ?? "Partner",
-                lastActiveAt: new Date().toISOString(),
-              }
-            : room,
-        ),
-      );
-      pushToast("Partner reconnected. Local demo state.");
+      pushToast("Room removed from this device's history.");
     },
     [pushToast],
   );
 
   const endRoom = useCallback(
-    (roomId: string) => {
-      setRooms((previous) =>
-        previous.map((room) =>
-          room.id === roomId
-            ? {
-                ...room,
-                status: "dormant",
-                participantCount: 0,
-                lastActiveAt: new Date().toISOString(),
-              }
-            : room,
-        ),
-      );
+    async (roomId: string) => {
+      const isHost = stored.find((room) => room.id === roomId)?.isHost ?? false;
+      try {
+        await authed((identity) =>
+          isHost ? api.closeRoom(identity.token, roomId) : api.leaveRoom(identity.token, roomId),
+        );
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code === "network") {
+          pushToast(error instanceof Error ? error.message : "Could not reach the server.", "error");
+          return;
+        }
+      }
+      setLive((previous) => ({ ...previous, [roomId]: endedLive(previous[roomId]) }));
       setView({ kind: "history" });
-      pushToast("Room ended. It stays in Room history as dormant.");
+      pushToast(isHost ? "Room ended." : "You left the room.");
     },
-    [pushToast],
+    [authed, pushToast, stored],
   );
 
-  const sendChatMessage = useCallback((roomId: string, body: string) => {
-    const trimmed = body.trim();
-    if (!trimmed) return;
-    const message: ChatMessage = {
-      id: randomId("message"),
-      author: "you",
-      body: trimmed.slice(0, 2000),
-      at: new Date().toISOString(),
-    };
-    setChatByRoom((previous) => ({
-      ...previous,
-      [roomId]: [...(previous[roomId] ?? []), message],
-    }));
-  }, []);
+  // ---- chat and sync passthrough -----------------------------------------
+
+  const syncSend = useCallback(
+    (event: string, data: unknown, requestId?: string) =>
+      clientRef.current?.send(event, data, requestId) ?? false,
+    [],
+  );
+
+  const serverNow = useCallback(() => clientRef.current?.serverNow() ?? Date.now(), []);
+
+  const sendChatMessage = useCallback(
+    (_roomId: string, body: string) => {
+      const content = body.trim().slice(0, 2000);
+      if (!content) return;
+      if (!syncSend("chat.send", { clientId: `local_${randomHex()}`, content })) {
+        pushToast("Not connected to the server. Message not sent.", "error");
+      }
+    },
+    [pushToast, syncSend],
+  );
 
   const clearChat = useCallback((roomId: string) => {
     setChatByRoom((previous) => ({ ...previous, [roomId]: [] }));
@@ -652,7 +707,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pushToast("Local preferences reset to defaults.");
   }, [pushToast]);
 
-  const activeRooms = [...rooms]
+  // ---- derived room list -------------------------------------------------
+
+  const rooms = useMemo<RoomSummary[]>(
+    () =>
+      stored.map((room) => {
+        const state = live[room.id];
+        const members = state?.members ?? [];
+        const partner = members.find((m) => m.userId !== me?.userId);
+        const viewing = view.kind === "room" && view.roomId === room.id;
+        const status: RoomLifecycleState = state?.ended
+          ? "dormant"
+          : members.length >= 2
+            ? viewing && connection !== "open"
+              ? "reconnecting"
+              : "live"
+            : "waiting";
+        return {
+          id: room.id,
+          name: room.name,
+          status,
+          participantCount: members.length,
+          maxParticipants: 2,
+          createdAt: room.createdAt,
+          lastActiveAt: room.lastActiveAt,
+          partnerDisplayName: partner?.displayName,
+          lastMediaLabel: state?.media?.kind === "local" ? state.media.name : undefined,
+          inviteUrl: invites[room.id] ?? null,
+          isHost: room.isHost,
+          archived: room.archived,
+        };
+      }),
+    [connection, invites, live, me, stored, view],
+  );
+
+  const activeRooms = rooms
     .filter(isRoomActive)
     .sort(
       (a, b) =>
@@ -660,7 +749,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         b.lastActiveAt.localeCompare(a.lastActiveAt),
     );
 
-  const recentRooms = [...rooms]
+  const recentRooms = rooms
     .filter((room) => room.status === "dormant" && !room.archived)
     .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 
@@ -673,26 +762,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dialog,
     toasts,
     chatByRoom,
+    me,
+    connection,
+    live,
     navigate,
     openDialog,
     closeDialog,
     openRoom,
-    wakeRoom,
     createRoom,
-    findRoomByInvitation,
-    joinRoom,
-    renameRoom,
-    setRoomPassword,
+    joinByInvite,
     archiveRoom,
     unarchiveRoom,
     deleteRoom,
-    simulatePartnerJoin,
-    simulateDisconnect,
-    simulateReconnect,
     endRoom,
     copyInvitation,
     sendChatMessage,
     clearChat,
+    syncSend,
+    serverNow,
     pushToast,
     dismissToast,
     updatePreferences,
@@ -713,3 +800,51 @@ export function useAppStore(): AppStore {
   }
   return store;
 }
+
+function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
+  const { [key]: _removed, ...rest } = record;
+  return rest;
+}
+
+function emptyTimeline(): RoomLive["timeline"] {
+  return {
+    mediaId: null,
+    anchorPosition: 0,
+    anchorServerTime: Date.now(),
+    playbackRate: 1,
+    paused: true,
+    revision: 0,
+    controllerId: null,
+  };
+}
+
+function endedLive(previous: RoomLive | undefined): RoomLive {
+  return {
+    members: previous?.members ?? [],
+    timeline: previous?.timeline ?? emptyTimeline(),
+    media: previous?.media ?? null,
+    readyBy: [],
+    mismatchedBy: [],
+    ended: true,
+  };
+}
+
+function joinMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Could not join the room.";
+  switch (error.code) {
+    case "room_full":
+      return "This room already has two participants.";
+    case "invalid_invite":
+      return "This invitation is invalid or has expired.";
+    case "room_not_found":
+    case "room_ended":
+      return "This room is no longer available.";
+    case "network":
+      return "Could not reach the server.";
+    default:
+      return error.message;
+  }
+}
+
+/** Media a local file offers, in the shape the protocol expects. */
+export type LocalMediaDescriptor = Extract<MediaDescriptor, { kind: "local" }>;

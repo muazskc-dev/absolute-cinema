@@ -1,4 +1,3 @@
-import { Lock } from "lucide-react";
 
 import { cn } from "../../lib/cn";
 import { useAppStore } from "../../stores/app-store";
@@ -67,13 +66,6 @@ export function AppHeader({ collapsed }: AppHeaderProps) {
                 participantCount={room.participantCount}
                 size="sm"
               />
-              {room.isPasswordProtected ? (
-                <Lock
-                  size={12}
-                  className="shrink-0 text-ink-muted"
-                  aria-label="Password protected"
-                />
-              ) : null}
             </>
           ) : null}
         </div>
@@ -84,7 +76,7 @@ export function AppHeader({ collapsed }: AppHeaderProps) {
               aria-hidden
               className="size-1 rounded-full border border-[#777]"
             />
-            Local prototype
+            Private cinema
           </span>
         </div>
       </div>

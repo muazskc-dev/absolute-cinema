@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { ArchiveRestore, Moon, Sun, Unplug } from "lucide-react";
+import { ArchiveRestore, Moon, Unplug } from "lucide-react";
 
 import { useAppStore } from "../../stores/app-store";
 import { PageContainer } from "../../components/layout/Page";
@@ -13,7 +13,7 @@ import { CinemaRoom } from "../player/CinemaRoom";
 import { WaitingRoom } from "./WaitingRoom";
 
 export function RoomScreen({ roomId }: { roomId: string }) {
-  const { rooms, navigate, wakeRoom, unarchiveRoom } = useAppStore();
+  const { rooms, navigate, unarchiveRoom } = useAppStore();
   const [chatOpen, setChatOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
 
@@ -25,7 +25,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         <EmptyState
           icon={<Unplug size={17} />}
           title="This room is unavailable."
-          description="It may have been deleted from local history in this window."
+          description="It may have been removed from this device's history."
           action={
             <Button
               variant="secondary"
@@ -67,17 +67,13 @@ export function RoomScreen({ roomId }: { roomId: string }) {
     return (
       <PageContainer>
         <div className="mt-8 flex flex-col gap-4">
-          <Notice icon={<Moon size={14} />} title="Room dormant">
-            Dormant rooms stay in history. Waking {room.name} starts a fresh
-            local session.
+          <Notice icon={<Moon size={14} />} title="Room ended">
+            {room.name} has ended and cannot be reopened. Start a new room from
+            Home to keep watching.
           </Notice>
           <div>
-            <Button
-              variant="primary"
-              icon={<Sun size={15} />}
-              onClick={() => wakeRoom(room.id)}
-            >
-              Wake room
+            <Button variant="secondary" onClick={() => navigate({ kind: "history" })}>
+              Back to Room history
             </Button>
           </div>
         </div>

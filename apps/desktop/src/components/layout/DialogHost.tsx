@@ -3,8 +3,6 @@ import { AnimatePresence } from "motion/react";
 import { useAppStore } from "../../stores/app-store";
 import { CreateRoomDialog } from "../../features/rooms/CreateRoomDialog";
 import { JoinRoomDialog } from "../../features/rooms/JoinRoomDialog";
-import { RenameRoomDialog } from "../../features/rooms/RenameRoomDialog";
-import { RoomPasswordDialog } from "../../features/rooms/RoomPasswordDialog";
 import { DeleteRoomDialog } from "../../features/rooms/DeleteRoomDialog";
 import { ResetPreferencesDialog } from "../../features/rooms/ResetPreferencesDialog";
 
@@ -21,15 +19,6 @@ export function DialogHost() {
         <CreateRoomDialog key="create-room" />
       ) : null}
       {dialog?.kind === "join-room" ? <JoinRoomDialog key="join-room" /> : null}
-      {dialog?.kind === "rename-room" ? (
-        <RenameRoomDialog key={`rename-${dialog.roomId}`} roomId={dialog.roomId} />
-      ) : null}
-      {dialog?.kind === "room-password" ? (
-        <RoomPasswordDialog
-          key={`password-${dialog.roomId}`}
-          roomId={dialog.roomId}
-        />
-      ) : null}
       {dialog?.kind === "delete-room" ? (
         <DeleteRoomDialog
           key={`delete-${dialog.roomId}`}

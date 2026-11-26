@@ -208,9 +208,9 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
               <SettingRow
                 title="Local data"
-                description="Demo rooms, chat and passwords live in memory and reset when the app closes."
+                description="Room history lives on this device. The device token and invitation links are kept in Windows Credential Manager."
               >
-                <FixedValue>In memory</FixedValue>
+                <FixedValue>This device</FixedValue>
               </SettingRow>
             </SectionCard>
           </div>
@@ -294,7 +294,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
               <SettingRow
                 title="Source behavior"
-                description="Each room participant plays a source on their own machine in Sprint 1."
+                description="Each participant plays a source on their own machine; the room keeps the timeline in sync."
               >
                 <FixedValue>Local</FixedValue>
               </SettingRow>
@@ -500,7 +500,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
               <SettingRow
                 title="Copy invitation after creating"
-                description="Copies the demo invitation link to the clipboard."
+                description="Copies the invitation link to the clipboard."
               >
                 <Switch
                   label="Copy invitation after creating"
@@ -530,7 +530,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
             >
               <SettingRow
                 title="States"
-                description="Dormant, waking, waiting, live and reconnecting are local prototype transitions in Sprint 1."
+                description="Waiting, live, reconnecting and ended come from the server and your connection."
               >
                 <FixedValue>5 states</FixedValue>
               </SettingRow>

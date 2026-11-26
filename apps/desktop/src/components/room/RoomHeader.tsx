@@ -3,13 +3,10 @@ import {
   Archive,
   ArrowLeft,
   Copy,
-  KeyRound,
   Link2,
-  Lock,
   LogOut,
   MessageSquare,
   Mic,
-  Pencil,
   Trash2,
 } from "lucide-react";
 
@@ -32,7 +29,7 @@ export function RoomHeader({
   onOpenChat: () => void;
   onOpenVoice: () => void;
 }) {
-  const { navigate, openDialog, archiveRoom, endRoom, copyInvitation, deleteRoom } =
+  const { navigate, archiveRoom, endRoom, copyInvitation, deleteRoom } =
     useAppStore();
   const inviteRef = useRef<HTMLButtonElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -41,16 +38,6 @@ export function RoomHeader({
     room.status === "dormant" || room.archived ? "history" : "active";
 
   const menuItems: ContextMenuItem[] = [
-    {
-      label: "Rename room",
-      icon: <Pencil size={14} />,
-      onSelect: () => openDialog({ kind: "rename-room", roomId: room.id }),
-    },
-    {
-      label: room.isPasswordProtected ? "Change password" : "Set password",
-      icon: <KeyRound size={14} />,
-      onSelect: () => openDialog({ kind: "room-password", roomId: room.id }),
-    },
     {
       label: "Copy invitation",
       icon: <Copy size={14} />,
@@ -99,23 +86,12 @@ export function RoomHeader({
             <h1 className="truncate text-[22px] font-[550] leading-7 tracking-[-0.015em] text-ink">
               {room.name}
             </h1>
-            {room.isPasswordProtected ? (
-              <Lock
-                size={12}
-                className="shrink-0 text-ink-secondary"
-                aria-label="Password protected"
-              />
-            ) : null}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             <RoomStatus room={room} size="sm" />
             <span aria-hidden className="h-3 w-px bg-line" />
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-secondary">
-              {room.invitationCode}
-            </span>
-            <span aria-hidden className="h-3 w-px bg-line" />
             <span className="text-[11px] text-ink-secondary">
-              Demo room · local only
+              {room.isHost ? "You are the host" : "You joined by invitation"}
             </span>
           </div>
         </div>
@@ -166,18 +142,12 @@ export function RoomHeader({
               Invite the other participant
             </h2>
             <p className="mt-1 text-[11px] leading-4 text-ink-secondary">
-              One room holds exactly two people. This code resolves against
-              local demo data in this window.
+              One room holds exactly two people. The link is single-room and
+              works until the room ends.
             </p>
             <div className="mt-3">
               <InviteLink room={room} />
             </div>
-            {room.isPasswordProtected ? (
-              <p className="mt-3 border-t border-line-subtle pt-2.5 text-[11px] leading-4 text-ink-secondary">
-                The room also requires its password. An invitation never
-                bypasses protection.
-              </p>
-            ) : null}
           </Popover>
         </div>
 

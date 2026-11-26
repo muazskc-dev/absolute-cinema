@@ -1,13 +1,20 @@
 import { Copy, Link2 } from "lucide-react";
 
-import { invitationLink } from "../../lib/rooms/invite";
 import type { RoomSummary } from "../../lib/rooms/types";
 import { useAppStore } from "../../stores/app-store";
 import { Button } from "../ui/Button";
 
 export function InviteLink({ room }: { room: RoomSummary }) {
   const { copyInvitation } = useAppStore();
-  const link = invitationLink(room.invitationCode);
+  const link = room.inviteUrl;
+
+  if (!link) {
+    return (
+      <p className="text-[11px] leading-4 text-ink-secondary">
+        The invitation link is only kept on the device that created the room.
+      </p>
+    );
+  }
 
   return (
     <div>
@@ -28,9 +35,6 @@ export function InviteLink({ room }: { room: RoomSummary }) {
           Copy
         </Button>
       </div>
-      <p className="mt-1.5 text-[11px] text-ink-secondary">
-        Demo invitation. It is not a real server token yet.
-      </p>
     </div>
   );
 }

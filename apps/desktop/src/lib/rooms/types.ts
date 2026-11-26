@@ -1,3 +1,5 @@
+import type { Member, PlaybackTimeline, ProposedMedia } from "@absolute-cinema/protocol";
+
 export type RoomLifecycleState =
   | "dormant"
   | "waking"
@@ -5,29 +7,41 @@ export type RoomLifecycleState =
   | "live"
   | "reconnecting";
 
-/**
- * A persistent room record plus its temporary local session fields.
- *
- * `demoPassword` exists only in memory for the Sprint 1 prototype. It is never
- * written to localStorage, never rendered, and must not be carried into the
- * backend design — the future server stores an Argon2id hash only.
- */
+/** What the UI shows for a room: the local record merged with live server state. */
 export interface RoomSummary {
   id: string;
   name: string;
   status: RoomLifecycleState;
   participantCount: number;
   maxParticipants: 2;
-  isPasswordProtected: boolean;
   createdAt: string;
   lastActiveAt: string;
   partnerDisplayName?: string;
   lastMediaLabel?: string;
-  invitationCode: string;
+  /** Only the device that created the room still has the raw invitation link. */
+  inviteUrl: string | null;
+  isHost: boolean;
   archived: boolean;
-  /** In-memory demo value only. Never persist or display. */
-  demoPassword: string | null;
-  isDemo: true;
+}
+
+/** The part of a room that is persisted locally (no secrets). */
+export interface StoredRoom {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastActiveAt: string;
+  isHost: boolean;
+  archived: boolean;
+}
+
+/** Latest server state for a room. */
+export interface RoomLive {
+  members: Member[];
+  timeline: PlaybackTimeline;
+  media: ProposedMedia | null;
+  readyBy: string[];
+  mismatchedBy: string[];
+  ended: boolean;
 }
 
 export type SettingsSection =
@@ -53,8 +67,6 @@ export type DialogState =
   | null
   | { kind: "create-room" }
   | { kind: "join-room" }
-  | { kind: "rename-room"; roomId: string }
-  | { kind: "room-password"; roomId: string }
   | { kind: "delete-room"; roomId: string }
   | { kind: "reset-preferences" };
 
@@ -82,17 +94,9 @@ export interface ToastMessage {
   kind: "info" | "error";
 }
 
-export type CreateRoomInput = {
-  name: string;
-  password: string | null;
-};
+export type CreateRoomInput = { name: string };
 
-export type JoinOutcome =
-  | { ok: true }
-  | {
-      ok: false;
-      reason: "password" | "full" | "unavailable" | "archived";
-    };
+export type JoinOutcome = { ok: true } | { ok: false; message: string };
 
 export function isRoomActive(room: RoomSummary): boolean {
   return (

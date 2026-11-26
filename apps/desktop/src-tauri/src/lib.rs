@@ -1,6 +1,8 @@
 mod commands;
 pub mod media;
 
+use commands::credentials::{credential_delete, credential_get, credential_set};
+use commands::media::media_fingerprint;
 use commands::mpv::{
     mpv_embed_attach, mpv_embed_bounds, mpv_embed_hide, mpv_executable, mpv_open, mpv_pause,
     mpv_play, mpv_seek, mpv_set_property, mpv_set_speed, mpv_start, mpv_status, mpv_stop,
@@ -31,6 +33,10 @@ pub fn run() {
             mpv_embed_attach,
             mpv_embed_bounds,
             mpv_embed_hide,
+            credential_get,
+            credential_set,
+            credential_delete,
+            media_fingerprint,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ABSOLUTE-CINEMA");

@@ -9,7 +9,6 @@ import {
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusLabel } from "../../components/ui/StatusLabel";
-import { DemoBadge } from "../../components/ui/DemoBadge";
 import { RoomRow } from "../../components/room/RoomRow";
 
 const STATE_REFERENCE = [
@@ -41,7 +40,6 @@ export function ActiveRoomsScreen() {
         description="Rooms with a live session in this window."
         actions={
           <>
-            <DemoBadge />
             <Button
               variant="primary"
               icon={<LogIn size={15} />}
@@ -106,8 +104,8 @@ export function ActiveRoomsScreen() {
           ))}
         </div>
         <p className="mt-4 text-[11px] leading-4 text-ink-secondary">
-          These states are local prototype transitions. No server session or
-          cross-device presence is active in Sprint 1.
+          Live means two people have joined. Waiting means the room is open for the
+          second participant.
         </p>
       </section>
     </PageContainer>

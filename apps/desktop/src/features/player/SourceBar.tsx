@@ -118,8 +118,8 @@ export function SourceBar({ bridge }: { bridge: MpvBridge }) {
       ) : null}
 
       <p className="mt-2 text-[11px] leading-4 text-ink-secondary">
-        Sprint 1 plays a source on this machine only. Per-room synchronized
-        playback is future server work.
+        Each of you opens your own copy of the file. Playback follows the room
+        once both copies match.
       </p>
     </div>
   );

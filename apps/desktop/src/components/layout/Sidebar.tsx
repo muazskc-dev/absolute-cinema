@@ -4,7 +4,6 @@ import {
   FlaskConical,
   History,
   Home,
-  Lock,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -222,13 +221,6 @@ export function Sidebar({ collapsed, narrow }: SidebarProps) {
                       <span className="min-w-0 flex-1 truncate">
                         {room.name}
                       </span>
-                      {room.isPasswordProtected ? (
-                        <Lock
-                          size={11}
-                          className="shrink-0 text-ink-muted"
-                          aria-label="Password protected"
-                        />
-                      ) : null}
                     </button>
                   );
                 })}

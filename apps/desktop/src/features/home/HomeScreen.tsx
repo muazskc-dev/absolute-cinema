@@ -129,13 +129,13 @@ export function HomeScreen() {
 
           <p className="mt-3 flex items-start gap-2 text-[11px] leading-4 text-ink-secondary">
             <Moon size={12} className="mt-0.5 shrink-0" aria-hidden />
-            Dormant rooms stay in your history and can be woken at any time.
+            Ended rooms stay in your history until you remove them.
           </p>
         </section>
       </div>
 
       <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-4 text-[11px] text-ink-secondary">
-        <span>Demo rooms live in this window and reset when the app closes.</span>
+        <span>Rooms are kept on the server while they are active.</span>
         <span className="font-mono text-[10px]">Two people · one room</span>
       </footer>
     </PageContainer>

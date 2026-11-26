@@ -2,9 +2,6 @@ import {
   Archive,
   ArchiveRestore,
   Copy,
-  KeyRound,
-  LockOpen,
-  Pencil,
   Play,
   Trash2,
 } from "lucide-react";
@@ -19,7 +16,6 @@ export function RoomActionMenu({ room }: { room: RoomSummary }) {
     openDialog,
     archiveRoom,
     unarchiveRoom,
-    setRoomPassword,
     copyInvitation,
   } = useAppStore();
 
@@ -33,7 +29,7 @@ export function RoomActionMenu({ room }: { room: RoomSummary }) {
     });
   } else {
     items.push({
-      label: room.status === "dormant" ? "Wake room" : "Open room",
+      label: "Open room",
       icon: <Play size={14} />,
       onSelect: () => openRoom(room.id),
     });
@@ -45,27 +41,7 @@ export function RoomActionMenu({ room }: { room: RoomSummary }) {
     onSelect: () => void copyInvitation(room),
   });
 
-  items.push({
-    label: "Rename room",
-    icon: <Pencil size={14} />,
-    onSelect: () => openDialog({ kind: "rename-room", roomId: room.id }),
-  });
-
   if (!room.archived) {
-    items.push({
-      label: room.isPasswordProtected ? "Change password" : "Set password",
-      icon: <KeyRound size={14} />,
-      onSelect: () => openDialog({ kind: "room-password", roomId: room.id }),
-    });
-
-    if (room.isPasswordProtected) {
-      items.push({
-        label: "Remove password protection",
-        icon: <LockOpen size={14} />,
-        onSelect: () => setRoomPassword(room.id, null),
-      });
-    }
-
     items.push({
       label: "Archive room",
       icon: <Archive size={14} />,

@@ -2,8 +2,6 @@ import {
   ArchiveRestore,
   ArrowUpRight,
   Clapperboard,
-  Lock,
-  Sunrise,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,7 +45,7 @@ function actionFor(room: RoomSummary): {
     return { label: "Restore", icon: ArchiveRestore };
   }
   if (room.status === "dormant") {
-    return { label: "Wake", icon: Sunrise };
+    return { label: "Details", icon: ArrowUpRight };
   }
   return { label: "Open", icon: ArrowUpRight };
 }
@@ -87,13 +85,6 @@ export function RoomRow({
             <h3 className="truncate text-[12px] font-medium text-ink">
               {room.name}
             </h3>
-            {room.isPasswordProtected ? (
-              <Lock
-                size={10}
-                className="shrink-0 text-ink-muted"
-                aria-label="Password protected"
-              />
-            ) : null}
           </div>
           <p className="mt-0.5 truncate text-[10px] text-ink-secondary">
             {formatRelativeTime(room.lastActiveAt)}
@@ -128,13 +119,6 @@ export function RoomRow({
             <h3 className="truncate text-[13px] font-medium text-ink">
               {room.name}
             </h3>
-            {room.isPasswordProtected ? (
-              <Lock
-                size={12}
-                className="shrink-0 text-ink-muted"
-                aria-label="Password protected"
-              />
-            ) : null}
           </div>
           <p className="mt-0.5 truncate text-[11px] text-ink-secondary">
             {metaFor(room)}
@@ -173,13 +157,6 @@ export function RoomRow({
             <h3 className="truncate text-[13px] font-medium text-ink">
               {room.name}
             </h3>
-            {room.isPasswordProtected ? (
-              <Lock
-                size={12}
-                className="shrink-0 text-ink-muted"
-                aria-label="Password protected"
-              />
-            ) : null}
           </div>
           <p className="mt-0.5 truncate text-[11px] text-ink-secondary">
             {metaFor(room)}

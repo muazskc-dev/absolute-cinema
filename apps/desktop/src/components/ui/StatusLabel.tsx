@@ -14,7 +14,7 @@ export type StatusValue = RoomLifecycleState | "archived";
 
 const DESCRIPTIONS: Record<StatusValue, string> = {
   dormant:
-    "Dormant rooms stay in your history and can be woken at any time.",
+    "This room has ended. It stays in your history until you remove it.",
   waking: "The room runtime is starting.",
   waiting: "One participant is connected.",
   live: "Both participants are connected.",
@@ -26,7 +26,7 @@ const DESCRIPTIONS: Record<StatusValue, string> = {
 function labelFor(status: StatusValue, participantCount?: number): string {
   switch (status) {
     case "dormant":
-      return "Dormant";
+      return "Ended";
     case "waking":
       return "Waking…";
     case "waiting":

@@ -31,8 +31,8 @@ export function ResetPreferencesDialog() {
       <div className="flex flex-col gap-4">
         <p className="text-[12px] leading-5 text-ink-secondary">
           This clears the local preference key and re-applies the defaults.
-          Demo rooms, chat messages and room passwords are held separately in
-          memory and are not affected.
+          Rooms and your device identity are stored separately and are not
+          affected.
         </p>
         <Notice>
           You can change these values again at any time in Settings.

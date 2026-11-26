@@ -6,7 +6,6 @@ import type { RoomLifecycleState } from "../../lib/rooms/types";
 import { useAppStore } from "../../stores/app-store";
 import { PageContainer, PageHeader } from "../../components/layout/Page";
 import { Button } from "../../components/ui/Button";
-import { DemoBadge } from "../../components/ui/DemoBadge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
@@ -23,7 +22,6 @@ export function RoomHistoryScreen() {
   const { rooms, preferences, openDialog } = useAppStore();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
-  const [protectedOnly, setProtectedOnly] = useState(false);
   const [showArchived, setShowArchived] = useState(
     preferences.showArchivedByDefault,
   );
@@ -38,7 +36,6 @@ export function RoomHistoryScreen() {
     const term = search.trim().toLowerCase();
     return availableRooms
       .filter((room) => status === "all" || room.status === status)
-      .filter((room) => !protectedOnly || room.isPasswordProtected)
       .filter((room) => {
         if (!term) return true;
         return (
@@ -51,7 +48,7 @@ export function RoomHistoryScreen() {
           ? a.name.localeCompare(b.name)
           : b.lastActiveAt.localeCompare(a.lastActiveAt),
       );
-  }, [availableRooms, protectedOnly, search, sort, status]);
+  }, [availableRooms, search, sort, status]);
 
   const dormantCount = rooms.filter(
     (room) => room.status === "dormant" && !room.archived,
@@ -61,14 +58,12 @@ export function RoomHistoryScreen() {
   const hasFilters =
     search.trim().length > 0 ||
     status !== "all" ||
-    protectedOnly ||
     showArchived !== preferences.showArchivedByDefault ||
     sort !== "activity";
 
   const resetFilters = () => {
     setSearch("");
     setStatus("all");
-    setProtectedOnly(false);
     setShowArchived(preferences.showArchivedByDefault);
     setSort("activity");
   };
@@ -77,10 +72,9 @@ export function RoomHistoryScreen() {
     <PageContainer>
       <PageHeader
         title="Room history"
-        description="Your previous cinema spaces. Dormant rooms stay here until you delete them."
+        description="Your previous cinema spaces. Ended rooms stay here until you delete them."
         actions={
           <>
-            <DemoBadge />
             <Button
               variant="primary"
               icon={<Plus size={15} />}
@@ -113,8 +107,7 @@ export function RoomHistoryScreen() {
           <option value="live">Live</option>
           <option value="waiting">Waiting</option>
           <option value="reconnecting">Reconnecting</option>
-          <option value="waking">Waking</option>
-          <option value="dormant">Dormant</option>
+          <option value="dormant">Ended</option>
         </Select>
 
         <Select
@@ -126,15 +119,6 @@ export function RoomHistoryScreen() {
           <option value="activity">Last active</option>
           <option value="name">Name</option>
         </Select>
-
-        <div className="flex h-10 items-center gap-2">
-          <Switch
-            label="Protected only"
-            checked={protectedOnly}
-            onCheckedChange={setProtectedOnly}
-          />
-          <span className="text-[11px] text-ink-secondary">Protected only</span>
-        </div>
 
         <div className="flex h-10 items-center gap-2">
           <Switch
@@ -152,7 +136,7 @@ export function RoomHistoryScreen() {
         <p className="text-[11px] text-ink-secondary">
           Showing {filteredRooms.length} of {availableRooms.length}{" "}
           {availableRooms.length === 1 ? "room" : "rooms"} · {dormantCount}{" "}
-          dormant
+          ended
         </p>
         {hasFilters ? (
           <Button variant="ghost" size="sm" onClick={resetFilters}>
@@ -213,9 +197,8 @@ export function RoomHistoryScreen() {
       </div>
 
       <p className="mt-4 text-[11px] leading-4 text-ink-secondary">
-        Dormant rooms are persistent records, not deleted sessions. This
-        prototype keeps the list in memory for the current window; server
-        persistence arrives in Sprint 2.
+        Ended rooms stay listed on this device until you remove them. They cannot
+        be reopened; start a new room to keep watching.
       </p>
     </PageContainer>
   );

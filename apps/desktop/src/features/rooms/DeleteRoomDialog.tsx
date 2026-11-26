@@ -15,7 +15,7 @@ export function DeleteRoomDialog({ roomId }: { roomId: string }) {
   return (
     <Dialog
       title="Delete room"
-      description="This cannot be undone in the local prototype."
+      description="This removes the room from this device."
       onClose={closeDialog}
       footer={
         <>
@@ -54,8 +54,8 @@ export function DeleteRoomDialog({ roomId }: { roomId: string }) {
         </p>
 
         <Notice>
-          Demo rooms are not stored on a server. This action only affects this
-          window.
+          The room itself is not ended. This only removes it from this device
+          and deletes the saved invitation link.
         </Notice>
       </div>
     </Dialog>
