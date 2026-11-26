@@ -29,6 +29,7 @@ import {
   type View,
 } from "../lib/rooms/types";
 import { describeActivity } from "../lib/rooms/activity";
+import { isTauriRuntime, mpv } from "../lib/mpv";
 
 export const PREFERENCES_KEY = "ac.preferences.v1";
 const ROOMS_KEY = "ac.rooms.v2";
@@ -357,6 +358,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const currentRoomId = view.kind === "room" ? view.roomId : null;
   const currentRoomRef = useRef<string | null>(null);
   currentRoomRef.current = currentRoomId;
+
+  // Leaving a room ends its player: no sound carries on, and one room's film
+  // is never proposed into another room.
+  useEffect(() => {
+    if (!currentRoomId || !isTauriRuntime()) return;
+    return () => void mpv.stop().catch(() => {});
+  }, [currentRoomId]);
 
   const liveRef = useRef(live);
   liveRef.current = live;
