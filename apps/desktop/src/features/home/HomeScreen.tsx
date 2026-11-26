@@ -49,7 +49,7 @@ export function HomeScreen() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => navigate({ kind: "active" })}
+                  onClick={() => navigate({ kind: "rooms", tab: "open" })}
                 >
                   View all
                 </Button>
@@ -93,7 +93,7 @@ export function HomeScreen() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => navigate({ kind: "history" })}
+                  onClick={() => navigate({ kind: "rooms", tab: "ended" })}
                 >
                   Show all
                 </Button>

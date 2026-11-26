@@ -55,10 +55,11 @@ export type SettingsSection =
   | "advanced"
   | "about";
 
+export type RoomsTab = "open" | "ended" | "archived";
+
 export type View =
   | { kind: "home" }
-  | { kind: "active" }
-  | { kind: "history" }
+  | { kind: "rooms"; tab?: RoomsTab }
   | { kind: "settings"; section?: SettingsSection }
   | { kind: "lab" }
   | { kind: "room"; roomId: string };
@@ -75,10 +76,7 @@ export interface Preferences {
   defaultVolume: number;
   defaultSpeed: number;
   subtitleScale: number;
-  defaultPasswordProtection: boolean;
   copyInvitationOnCreate: boolean;
-  showArchivedByDefault: boolean;
-  sidebarCollapsed: boolean;
 }
 
 export interface ChatMessage {

@@ -23,7 +23,7 @@ export function RoomActionMenu({ room }: { room: RoomSummary }) {
 
   if (room.archived) {
     items.push({
-      label: "Restore to history",
+      label: "Restore room",
       icon: <ArchiveRestore size={14} />,
       onSelect: () => unarchiveRoom(room.id),
     });

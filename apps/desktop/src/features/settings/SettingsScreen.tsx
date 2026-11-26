@@ -242,24 +242,6 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
                 <FixedValue>Always on</FixedValue>
               </SettingRow>
             </SectionCard>
-
-            <SectionCard
-              title="Navigation"
-              description="The sidebar is 224 px expanded and 64 px collapsed."
-            >
-              <SettingRow
-                title="Collapse sidebar"
-                description="Below 1180 px the sidebar collapses automatically and this preference is ignored."
-              >
-                <Switch
-                  label="Collapse sidebar"
-                  checked={preferences.sidebarCollapsed}
-                  onCheckedChange={(next) =>
-                    updatePreferences({ sidebarCollapsed: next })
-                  }
-                />
-              </SettingRow>
-            </SectionCard>
           </div>
         );
 
@@ -484,20 +466,8 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
           <div className="flex flex-col gap-4">
             <SectionCard
               title="Room defaults"
-              description="Applied to new rooms and to the history view."
+              description="Applied to new rooms."
             >
-              <SettingRow
-                title="Password protection by default"
-                description="New rooms start with the password switch enabled. Passwords require at least 12 characters."
-              >
-                <Switch
-                  label="Password protection by default"
-                  checked={preferences.defaultPasswordProtection}
-                  onCheckedChange={(next) =>
-                    updatePreferences({ defaultPasswordProtection: next })
-                  }
-                />
-              </SettingRow>
               <SettingRow
                 title="Copy invitation after creating"
                 description="Copies the invitation link to the clipboard."
@@ -507,18 +477,6 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
                   checked={preferences.copyInvitationOnCreate}
                   onCheckedChange={(next) =>
                     updatePreferences({ copyInvitationOnCreate: next })
-                  }
-                />
-              </SettingRow>
-              <SettingRow
-                title="Show archived rooms"
-                description="Archived rooms remain recoverable and are hidden by default."
-              >
-                <Switch
-                  label="Show archived rooms"
-                  checked={preferences.showArchivedByDefault}
-                  onCheckedChange={(next) =>
-                    updatePreferences({ showArchivedByDefault: next })
                   }
                 />
               </SettingRow>

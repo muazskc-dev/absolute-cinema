@@ -68,3 +68,9 @@ export function pluralize(
 ): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+/** First visible character of a name, for avatars and art placeholders. */
+export function initial(name: string | undefined): string {
+  const first = Array.from(name?.trim() ?? "")[0];
+  return first ? first.toLocaleUpperCase() : "?";
+}

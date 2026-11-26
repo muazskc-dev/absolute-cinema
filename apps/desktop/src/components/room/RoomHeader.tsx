@@ -34,9 +34,6 @@ export function RoomHeader({
   const inviteRef = useRef<HTMLButtonElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
 
-  const backTarget =
-    room.status === "dormant" || room.archived ? "history" : "active";
-
   const menuItems: ContextMenuItem[] = [
     {
       label: "Copy invitation",
@@ -65,7 +62,6 @@ export function RoomHeader({
     separatorBefore: true,
     onSelect: () => {
       deleteRoom(room.id);
-      navigate({ kind: "history" });
     },
   });
 
@@ -74,9 +70,9 @@ export function RoomHeader({
       <div className="flex min-w-0 items-start gap-3">
         <button
           type="button"
-          onClick={() => navigate({ kind: backTarget })}
-          aria-label={backTarget === "active" ? "Back to Active rooms" : "Back to Room history"}
-          title={backTarget === "active" ? "Back to Active rooms" : "Back to Room history"}
+          onClick={() => navigate({ kind: "rooms" })}
+          aria-label="Back to My rooms"
+          title="Back to My rooms"
           className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md border border-transparent text-ink-secondary transition-colors duration-100 hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <ArrowLeft size={16} />

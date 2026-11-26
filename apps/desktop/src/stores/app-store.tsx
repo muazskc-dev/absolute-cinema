@@ -40,10 +40,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   defaultVolume: 100,
   defaultSpeed: 1,
   subtitleScale: 1,
-  defaultPasswordProtection: false,
   copyInvitationOnCreate: true,
-  showArchivedByDefault: false,
-  sidebarCollapsed: false,
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -94,21 +91,9 @@ export function loadPreferences(): Preferences {
         0.8,
         1.6,
       ),
-      defaultPasswordProtection: asBoolean(
-        parsed.defaultPasswordProtection,
-        DEFAULT_PREFERENCES.defaultPasswordProtection,
-      ),
       copyInvitationOnCreate: asBoolean(
         parsed.copyInvitationOnCreate,
         DEFAULT_PREFERENCES.copyInvitationOnCreate,
-      ),
-      showArchivedByDefault: asBoolean(
-        parsed.showArchivedByDefault,
-        DEFAULT_PREFERENCES.showArchivedByDefault,
-      ),
-      sidebarCollapsed: asBoolean(
-        parsed.sidebarCollapsed,
-        DEFAULT_PREFERENCES.sidebarCollapsed,
       ),
     };
   } catch {
@@ -402,7 +387,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         case "room.closed":
           patchLive(roomId, (c) => ({ ...c, ended: true }));
           pushToast("This room has ended.");
-          setView({ kind: "history" });
+          setView({ kind: "rooms", tab: "ended" });
           break;
         case "media.proposed":
           patchLive(roomId, (c) => ({ ...c, media: message.data, readyBy: [], mismatchedBy: [] }));
@@ -618,8 +603,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setStored((previous) =>
         previous.map((room) => (room.id === roomId ? { ...room, archived: true } : room)),
       );
-      if (view.kind === "room" && view.roomId === roomId) setView({ kind: "history" });
-      pushToast("Room archived. It stays recoverable in Room history.");
+      if (view.kind === "room" && view.roomId === roomId) setView({ kind: "rooms", tab: "archived" });
+      pushToast("Room archived. You can restore it from My rooms.");
     },
     [pushToast, view],
   );
@@ -629,7 +614,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setStored((previous) =>
         previous.map((room) => (room.id === roomId ? { ...room, archived: false } : room)),
       );
-      pushToast("Room restored to Room history.");
+      pushToast("Room restored.");
     },
     [pushToast],
   );
@@ -641,8 +626,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setChatByRoom((previous) => omit(previous, roomId));
       void credentials.delete(`invite:${roomId}`).catch(() => undefined);
       setDialog(null);
-      setView({ kind: "history" });
-      pushToast("Room removed from this device's history.");
+      setView((current) =>
+        current.kind === "room" && current.roomId === roomId ? { kind: "rooms" } : current,
+      );
+      pushToast("Room removed from this device.");
     },
     [pushToast],
   );
@@ -661,7 +648,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       }
       setLive((previous) => ({ ...previous, [roomId]: endedLive(previous[roomId]) }));
-      setView({ kind: "history" });
+      setView({ kind: "rooms", tab: "ended" });
       pushToast(isHost ? "Room ended." : "You left the room.");
     },
     [authed, pushToast, stored],

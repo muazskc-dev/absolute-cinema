@@ -30,9 +30,9 @@ export function RoomScreen({ roomId }: { roomId: string }) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => navigate({ kind: "history" })}
+              onClick={() => navigate({ kind: "rooms" })}
             >
-              Back to Room history
+              Back to My rooms
             </Button>
           }
           className="mt-10 rounded-xl border border-line-subtle"
@@ -72,8 +72,8 @@ export function RoomScreen({ roomId }: { roomId: string }) {
             Home to keep watching.
           </Notice>
           <div>
-            <Button variant="secondary" onClick={() => navigate({ kind: "history" })}>
-              Back to Room history
+            <Button variant="secondary" onClick={() => navigate({ kind: "rooms", tab: "ended" })}>
+              Back to My rooms
             </Button>
           </div>
         </div>

@@ -1,47 +1,16 @@
 import { useEffect, useRef } from "react";
 
 import { useAppStore } from "../../stores/app-store";
-import { useMediaQuery } from "../../hooks/use-media-query";
 import { HomeScreen } from "../../features/home/HomeScreen";
-import { ActiveRoomsScreen } from "../../features/rooms/ActiveRoomsScreen";
-import { RoomHistoryScreen } from "../../features/history/RoomHistoryScreen";
+import { MyRoomsScreen } from "../../features/rooms/MyRoomsScreen";
 import { RoomScreen } from "../../features/rooms/RoomScreen";
 import { SettingsScreen } from "../../features/settings/SettingsScreen";
 import { MediaLab } from "../../features/lab/MediaLab";
-import { AppHeader } from "./AppHeader";
-import { Sidebar } from "./Sidebar";
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    target.isContentEditable
-  );
-}
+import { TopNav } from "./TopNav";
 
 export function AppShell() {
-  const { view, preferences, updatePreferences, dialog } = useAppStore();
-  const narrow = useMediaQuery("(max-width: 1179px)");
-  const collapsed = narrow || preferences.sidebarCollapsed;
+  const { view, dialog } = useAppStore();
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
-      if (event.key.toLowerCase() !== "b") return;
-      if (isTypingTarget(event.target)) return;
-      event.preventDefault();
-      if (narrow) return;
-      updatePreferences({
-        sidebarCollapsed: !preferences.sidebarCollapsed,
-      });
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [narrow, preferences.sidebarCollapsed, updatePreferences]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -50,10 +19,8 @@ export function AppShell() {
   const page =
     view.kind === "home" ? (
       <HomeScreen />
-    ) : view.kind === "active" ? (
-      <ActiveRoomsScreen />
-    ) : view.kind === "history" ? (
-      <RoomHistoryScreen />
+    ) : view.kind === "rooms" ? (
+      <MyRoomsScreen tab={view.tab} />
     ) : view.kind === "settings" ? (
       <SettingsScreen section={view.section} />
     ) : view.kind === "lab" ? (
@@ -71,26 +38,22 @@ export function AppShell() {
         Skip to main content
       </a>
 
-      <AppHeader collapsed={collapsed} />
+      {view.kind === "room" ? null : <TopNav />}
 
-      <div className="flex min-h-0 flex-1">
-        <Sidebar collapsed={collapsed} narrow={narrow} />
-
-        <main
-          id="main-content"
-          aria-label="Workspace"
-          data-dialog-open={dialog != null ? "true" : undefined}
-          className="relative min-w-0 flex-1 overflow-hidden"
-        >
-          {view.kind === "room" ? (
-            page
-          ) : (
-            <div ref={scrollRef} className="h-full overflow-y-auto">
-              {page}
-            </div>
-          )}
-        </main>
-      </div>
+      <main
+        id="main-content"
+        aria-label="Workspace"
+        data-dialog-open={dialog != null ? "true" : undefined}
+        className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+      >
+        {view.kind === "room" ? (
+          page
+        ) : (
+          <div ref={scrollRef} className="h-full overflow-y-auto">
+            {page}
+          </div>
+        )}
+      </main>
     </div>
   );
 }
