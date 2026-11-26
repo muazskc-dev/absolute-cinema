@@ -9,8 +9,6 @@ export const GEIST_URL = "https://vercel.com/font";
 export const MPV_URL = "https://mpv.io";
 export const WCAG_URL =
   "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum";
-export const OWASP_PASSWORD_URL =
-  "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html";
 
 export async function openExternal(url: string): Promise<void> {
   if (isTauriRuntime()) {

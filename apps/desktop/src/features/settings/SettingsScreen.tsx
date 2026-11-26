@@ -16,11 +16,9 @@ import {
 } from "lucide-react";
 
 import {
-  APP_NAME,
   APP_VERSION,
   GEIST_URL,
   MPV_URL,
-  OWASP_PASSWORD_URL,
   REPO_URL,
   WCAG_URL,
   openExternal,
@@ -34,10 +32,8 @@ import {
 } from "../../stores/app-store";
 import { PageContainer, PageHeader } from "../../components/layout/Page";
 import { Button } from "../../components/ui/Button";
-import { DemoBadge } from "../../components/ui/DemoBadge";
 import { Range } from "../../components/ui/Range";
 import { Select } from "../../components/ui/Select";
-import { Separator } from "../../components/ui/Primitives";
 import { Switch } from "../../components/ui/Switch";
 
 const SECTIONS: Array<{
@@ -178,7 +174,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
           <div className="flex flex-col gap-4">
             <SectionCard
               title="Interface"
-              description="Local preferences are stored under a single key in this window's browser storage."
+              description="Preferences are saved on this device."
             >
               <SettingRow
                 title="Reduce motion"
@@ -193,22 +189,8 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
                 />
               </SettingRow>
               <SettingRow
-                title="Language"
-                description="The Sprint 1 interface ships in English only."
-              >
-                <Select
-                  aria-label="Interface language"
-                  value="en"
-                  disabled
-                  wrapperClassName="h-8 w-[150px]"
-                  className="text-[11px]"
-                >
-                  <option value="en">English</option>
-                </Select>
-              </SettingRow>
-              <SettingRow
                 title="Local data"
-                description="Room history lives on this device. The device token and invitation links are kept in Windows Credential Manager."
+                description="Your room list is saved on this device. Your device key and invite links are kept in Windows Credential Manager."
               >
                 <FixedValue>This device</FixedValue>
               </SettingRow>
@@ -250,11 +232,11 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
           <div className="flex flex-col gap-4">
             <SectionCard
               title="Playback defaults"
-              description="These values are applied when the mpv engine starts. They do not restart a running engine."
+              description="Applied when the player starts, each time you enter a room."
             >
               <SettingRow
                 title="Default speed"
-                description="Applied to a newly started engine."
+                description="Used when the player starts."
               >
                 <Select
                   aria-label="Default playback speed"
@@ -276,7 +258,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
               <SettingRow
                 title="Source behavior"
-                description="Each participant plays a source on their own machine; the room keeps the timeline in sync."
+                description="You each play your own copy of the film; the room keeps you in step."
               >
                 <FixedValue>Local</FixedValue>
               </SettingRow>
@@ -285,9 +267,9 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
             <SectionCard title="Player surface">
               <SettingRow
                 title="Video output"
-                description="mpv renders in its own window. Embedded playback is gated future work."
+                description="Video plays inside the app window."
               >
-                <FixedValue>External mpv</FixedValue>
+                <FixedValue>In app</FixedValue>
               </SettingRow>
               <SettingRow
                 title="Developer lab"
@@ -311,7 +293,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
           <div className="flex flex-col gap-4">
             <SectionCard
               title="Output"
-              description="The default volume is applied when the engine starts. The current session volume is controlled from the room."
+              description="The default volume is applied when the player starts. Change the current volume in the room."
             >
               <SettingRow
                 title="Output device"
@@ -321,7 +303,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
               <SettingRow
                 title="Default volume"
-                description={`${preferences.defaultVolume}% on a new engine.`}
+                description={`${preferences.defaultVolume}% when the player starts.`}
               >
                 <VolumeControl
                   value={preferences.defaultVolume}
@@ -338,22 +320,8 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
             </SectionCard>
 
-            <SectionCard
-              title="Voice"
-              description="Voice chat is not connected in Sprint 1. No microphone permission is requested."
-            >
-              <SettingRow
-                title="Microphone"
-                description="The prototype never opens a capture device."
-              >
-                <FixedValue>Off</FixedValue>
-              </SettingRow>
-              <SettingRow
-                title="Transport"
-                description="WebRTC with a coturn relay is planned; it is not part of this sprint."
-              >
-                <FixedValue>Not configured</FixedValue>
-              </SettingRow>
+            <SectionCard title="Voice" description="Voice chat is not available yet.">
+              {null}
             </SectionCard>
           </div>
         );
@@ -363,7 +331,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
           <div className="flex flex-col gap-4">
             <SectionCard
               title="Subtitles"
-              description="Subtitle scale is applied to mpv when the engine starts. Track selection lives in the player deck."
+              description="The scale is applied when the player starts. Choose a track in the player controls."
             >
               <SettingRow
                 title="Subtitle scale"
@@ -401,26 +369,20 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
         return (
           <div className="flex flex-col gap-4">
             <SectionCard
-              title="Local prototype"
-              description="Sprint 1 has no account system, no analytics and no media upload."
+              title="Your privacy"
+              description="There are no analytics, and your films are never uploaded."
             >
               <SettingRow
-                title="Room passwords"
-                description="Stored in memory only for the current window. Never written to disk. The future server stores an Argon2id hash."
-              >
-                <FixedValue>Memory only</FixedValue>
-              </SettingRow>
-              <SettingRow
                 title="Media"
-                description="Local paths and direct URLs are played by mpv on this machine. Video bytes never reach a server."
+                description="Films play from your own disk. The room server receives the file name, size, length and a fingerprint, never the video."
               >
                 <FixedValue>Local</FixedValue>
               </SettingRow>
               <SettingRow
                 title="Chat"
-                description="Messages stay in renderer memory and disappear on close. No retention policy exists yet."
+                description="Messages go through the room server, which stores them with the room."
               >
-                <FixedValue>In memory</FixedValue>
+                <FixedValue>Room server</FixedValue>
               </SettingRow>
               <SettingRow
                 title="Telemetry"
@@ -440,19 +402,6 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
                   variant="ghost"
                   icon={<ExternalLink size={13} />}
                   onClick={() => void openExternal(WCAG_URL)}
-                >
-                  Open
-                </Button>
-              </SettingRow>
-              <SettingRow
-                title="Password storage"
-                description="OWASP guidance for the planned Argon2id implementation."
-              >
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<ExternalLink size={13} />}
-                  onClick={() => void openExternal(OWASP_PASSWORD_URL)}
                 >
                   Open
                 </Button>
@@ -484,14 +433,9 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
 
             <SectionCard
               title="Lifecycle"
-              description="Dormant rooms are persistent records, not deleted sessions."
+              description="An ended room stays in your history and cannot be reopened."
             >
-              <SettingRow
-                title="States"
-                description="Waiting, live, reconnecting and ended come from the server and your connection."
-              >
-                <FixedValue>5 states</FixedValue>
-              </SettingRow>
+              {null}
             </SectionCard>
           </div>
         );
@@ -516,7 +460,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
               <SettingRow
                 title="Playback defaults"
-                description="Volume, speed and subtitle scale are applied at engine start."
+                description="Volume, speed and subtitle scale are applied when the player starts."
               >
                 <FixedValue>Applied on start</FixedValue>
               </SettingRow>
@@ -524,7 +468,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
 
             <SectionCard
               title="Preferences"
-              description="Reset the local preference key. Rooms, chat and passwords are held separately in memory."
+              description="Reset preferences on this device. Rooms and chat are not affected."
               actions={
                 <Button
                   size="sm"
@@ -544,7 +488,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
               </SettingRow>
               <SettingRow
                 title="Developer lab"
-                description="Diagnostics, IPC events and the Sprint 0 media proof."
+                description="Player diagnostics and events."
               >
                 <Button
                   size="sm"
@@ -565,13 +509,13 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
             <SectionCard title="ABSOLUTE-CINEMA">
               <SettingRow
                 title="Version"
-                description="Sprint 1 · premium interface and room experience."
+                description="A private cinema for two."
               >
                 <FixedValue>{APP_VERSION}</FixedValue>
               </SettingRow>
               <SettingRow
                 title="Repository"
-                description="Source, sprint reports and design documents."
+                description="Source code and design documents."
               >
                 <Button
                   size="sm"
@@ -615,23 +559,6 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
                 </Button>
               </SettingRow>
             </SectionCard>
-
-            <section className="rounded-xl border border-line-subtle bg-surface-1 p-5">
-              <h2 className="text-[14px] font-medium text-ink">
-                What Sprint 1 is
-              </h2>
-              <p className="mt-2 text-[12px] leading-5 text-ink-secondary">
-                A complete monochrome interface, a local room lifecycle demo and
-                a preserved Sprint 0 media engine. It is not a synchronized
-                product yet: no backend, no account system, no WebRTC and no
-                embedded video.
-              </p>
-              <Separator className="my-4" />
-              <p className="text-[11px] leading-4 text-ink-secondary">
-                {APP_NAME} is a private two-person cinema. This build is a
-                prototype.
-              </p>
-            </section>
           </div>
         );
 
@@ -644,8 +571,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
     <PageContainer wide>
       <PageHeader
         title="Settings"
-        description="Preferences, playback defaults and the honest state of the prototype."
-        actions={<DemoBadge label="Local settings" />}
+        description="Preferences and playback defaults."
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[176px_minmax(0,1fr)]">
@@ -682,8 +608,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
 
       <p className="mt-6 flex items-center gap-2 border-t border-line-subtle pt-4 text-[11px] text-ink-secondary">
         <Settings2 size={12} aria-hidden />
-        Preferences are local to this installation. Transcripts, accounts and
-        server policy do not exist yet.
+        Preferences are saved on this device only.
       </p>
     </PageContainer>
   );

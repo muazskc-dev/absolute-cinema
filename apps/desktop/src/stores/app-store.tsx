@@ -1,3 +1,4 @@
+import { DisplayName } from "@absolute-cinema/protocol";
 import {
   createContext,
   useCallback,
@@ -132,6 +133,15 @@ export interface Identity {
   token: string;
 }
 
+function parseIdentity(saved: string | null): Identity | null {
+  try {
+    const value = JSON.parse(saved ?? "null") as Identity | null;
+    return value?.token && value.userId ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface AppStore {
   view: View;
   rooms: RoomSummary[];
@@ -142,6 +152,8 @@ export interface AppStore {
   toasts: ToastMessage[];
   chatByRoom: Record<string, ChatMessage[]>;
   me: Identity | null;
+  identityState: "loading" | "needs-name" | "ready";
+  chooseName: (name: string) => Promise<{ ok: true } | { ok: false; message: string }>;
   connection: Connection;
   /** Latest server state per room. */
   live: Record<string, RoomLive>;
@@ -261,18 +273,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---- identity -----------------------------------------------------------
 
-  const ensureIdentity = useCallback((): Promise<Identity> => {
-    identityPromise.current ??= (async () => {
-      const saved = await credentials.get("device").catch(() => null);
-      if (saved) {
-        try {
-          const value = JSON.parse(saved) as Identity;
-          if (value.token && value.userId) return value;
-        } catch {
-          // Fall through and create a fresh identity.
-        }
-      }
-      const guest = await api.guest(`Guest ${1000 + Math.floor(Math.random() * 9000)}`);
+  const [identityState, setIdentityState] = useState<AppStore["identityState"]>("loading");
+
+  /** Register a new device identity and remember it. */
+  const register = useCallback((displayName: string): Promise<Identity> => {
+    const pending: Promise<Identity> = (async () => {
+      const guest = await api.guest(displayName);
       const identity: Identity = {
         userId: guest.userId,
         displayName: guest.displayName,
@@ -284,26 +290,74 @@ export function AppProvider({ children }: { children: ReactNode }) {
       identityPromise.current = null;
       throw error;
     });
+    identityPromise.current = pending;
+    return pending;
+  }, []);
+
+  const ensureIdentity = useCallback((): Promise<Identity> => {
+    identityPromise.current ??= (async () => {
+      // A failed read throws: it must never look like a first launch.
+      const identity = parseIdentity(await credentials.get("device"));
+      if (!identity) throw new Error("Choose a name first.");
+      return identity;
+    })().catch((error) => {
+      identityPromise.current = null;
+      throw error;
+    });
     return identityPromise.current;
   }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    credentials.get("device").then(
+      (saved) => {
+        if (!disposed) setIdentityState(parseIdentity(saved) ? "ready" : "needs-name");
+      },
+      () => {
+        if (!disposed) setIdentityState("ready");
+      },
+    );
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
+  const chooseName = useCallback(
+    async (name: string): ReturnType<AppStore["chooseName"]> => {
+      const parsed = DisplayName.safeParse(name);
+      if (!parsed.success) return { ok: false, message: "Use 1 to 40 characters." };
+      try {
+        const identity = await (identityPromise.current ?? register(parsed.data));
+        setMe(identity);
+        setIdentityState("ready");
+        return { ok: true };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Could not save your name.";
+        return { ok: false, message };
+      }
+    },
+    [register],
+  );
 
   /** Run an authenticated call; if the server forgot this device, start over once. */
   const authed = useCallback(
     async <T,>(call: (identity: Identity) => Promise<T>): Promise<T> => {
+      const used = ensureIdentity();
+      const identity = await used;
+      setMe(identity);
       try {
-        const identity = await ensureIdentity();
-        setMe(identity);
         return await call(identity);
       } catch (error) {
         if (!(error instanceof ApiError) || error.code !== "unauthenticated") throw error;
-        await credentials.delete("device").catch(() => undefined);
-        identityPromise.current = null;
-        const identity = await ensureIdentity();
-        setMe(identity);
-        return call(identity);
+        // Calls that failed together share one new identity, under the same name.
+        const fresh = await (identityPromise.current === used
+          ? register(identity.displayName)
+          : ensureIdentity());
+        setMe(fresh);
+        return call(fresh);
       }
     },
-    [ensureIdentity],
+    [ensureIdentity, register],
   );
 
   // ---- server events ------------------------------------------------------
@@ -452,6 +506,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Start the socket once an identity exists; it follows the room being viewed.
   useEffect(() => {
+    if (identityState !== "ready") return;
     let disposed = false;
     authed(async (identity) => identity)
       .then(() => {
@@ -474,7 +529,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clientRef.current?.stop();
       clientRef.current = null;
     };
-  }, [authed]);
+  }, [authed, identityState]);
 
   useEffect(() => {
     clientRef.current?.setRoom(currentRoomId);
@@ -773,6 +828,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toasts,
     chatByRoom,
     me,
+    identityState,
+    chooseName,
     connection,
     live,
     navigate,

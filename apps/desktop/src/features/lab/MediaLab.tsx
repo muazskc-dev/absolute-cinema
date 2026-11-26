@@ -57,7 +57,7 @@ export function MediaLab() {
   return (
     <PageContainer wide>
       <PageHeader
-        eyebrow="Sprint 0 media proof"
+        eyebrow="Developer lab"
         title="Developer lab"
         description="The original media engine, preserved. mpv owns decode and render, Rust owns the process, and this deck only issues commands and reports what actually happened."
         actions={
@@ -182,9 +182,8 @@ export function MediaLab() {
               aria-hidden
             />
             <p className="text-[11px] leading-4 text-ink-secondary">
-              Direct URLs are played by mpv on this client, not fetched by a
-              server. Local paths never leave this machine. Embedded video is
-              deliberately not part of Sprint 1.
+              Direct URLs are played by mpv on this computer, not fetched by a
+              server. Local paths never leave this machine.
             </p>
           </section>
         </div>
