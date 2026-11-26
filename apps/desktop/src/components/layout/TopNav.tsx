@@ -40,7 +40,7 @@ export function TopNav() {
         <Button
           size="sm"
           variant="ghost"
-          className="rounded-full"
+          pill
           icon={<LogIn size={14} />}
           onClick={() => openDialog({ kind: "join-room" })}
         >
@@ -49,7 +49,7 @@ export function TopNav() {
         <Button
           size="sm"
           variant="primary"
-          className="rounded-full px-4"
+          pill
           icon={<Plus size={14} />}
           onClick={() => openDialog({ kind: "create-room" })}
         >

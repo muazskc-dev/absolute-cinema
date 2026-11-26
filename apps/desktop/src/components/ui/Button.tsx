@@ -16,9 +16,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-8 gap-1.5 rounded-md px-2.5 text-[12px]",
-  md: "h-9 gap-2 rounded-md px-3.5 text-[13px]",
-  lg: "h-10 gap-2 rounded-md px-4 text-[13px]",
+  sm: "h-8 gap-1.5 px-2.5 text-[12px]",
+  md: "h-9 gap-2 px-3.5 text-[13px]",
+  lg: "h-10 gap-2 px-4 text-[13px]",
 };
 
 export interface ButtonProps extends ComponentPropsWithRef<"button"> {
@@ -28,6 +28,8 @@ export interface ButtonProps extends ComponentPropsWithRef<"button"> {
   icon?: ReactNode;
   trailingIcon?: ReactNode;
   fullWidth?: boolean;
+  /** Fully rounded. A prop because a className cannot reliably override the radius. */
+  pill?: boolean;
 }
 
 export function Button({
@@ -37,6 +39,7 @@ export function Button({
   icon,
   trailingIcon,
   fullWidth = false,
+  pill = false,
   className,
   children,
   disabled,
@@ -51,6 +54,7 @@ export function Button({
         "inline-flex select-none items-center justify-center border font-medium tracking-[-0.005em] transition-[background-color,border-color,color,transform] duration-100 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
         VARIANTS[variant],
         SIZES[size],
+        pill ? "rounded-full" : "rounded-md",
         fullWidth && "w-full",
         className,
       )}
