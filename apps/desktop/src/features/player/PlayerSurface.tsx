@@ -1,10 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Film, FolderOpen, Loader2, MonitorX, Power } from "lucide-react";
 
 import type { MpvBridge } from "../../hooks/use-mpv-bridge";
-import { useOverlayOpen } from "../../hooks/use-overlay-open";
+import { useVideoHost } from "../../hooks/use-video-host";
 import { basename } from "../../lib/format";
-import { mpv } from "../../lib/mpv";
 import { Button } from "../../components/ui/Button";
 
 function CornerTicks() {
@@ -37,49 +36,7 @@ export function PlayerSurface({
 }) {
   const { snapshot, tauri, busy } = bridge;
   const videoRef = useRef<HTMLDivElement>(null);
-  const embeddable = tauri;
-  const overlayOpen = useOverlayOpen();
-  // The native host only covers the video area while an embedded engine has a
-  // source; otherwise the placeholder cards below stay visible.
-  const videoActive =
-    embeddable && snapshot.running && snapshot.embedded && Boolean(snapshot.path);
-  // The host sits above the webview, so it steps aside for dialogs, menus and
-  // the chat drawer instead of hiding them.
-  const showVideo = videoActive && !overlayOpen;
-
-  useEffect(() => {
-    if (!embeddable) return;
-    void mpv.embedAttach().catch(() => {});
-    return () => void mpv.embedHide().catch(() => {});
-  }, [embeddable]);
-
-  useEffect(() => {
-    const element = videoRef.current;
-    if (!showVideo || !element) return;
-    const sync = () => {
-      const rect = element.getBoundingClientRect();
-      const scale = window.devicePixelRatio;
-      void mpv
-        .embedBounds(
-          Math.round(rect.left * scale),
-          Math.round(rect.top * scale),
-          Math.round(rect.width * scale),
-          Math.round(rect.height * scale),
-        )
-        .catch(() => {});
-    };
-    sync();
-    const observer = new ResizeObserver(sync);
-    observer.observe(element);
-    window.addEventListener("resize", sync);
-    window.addEventListener("scroll", sync, true);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", sync);
-      window.removeEventListener("scroll", sync, true);
-      void mpv.embedHide().catch(() => {});
-    };
-  }, [showVideo]);
+  const { videoActive } = useVideoHost(videoRef, bridge);
 
   const directUrl = /^https?:\/\//i.test(snapshot.path ?? "");
   const displayTitle = snapshot.title || basename(snapshot.path);

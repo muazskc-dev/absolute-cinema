@@ -14,18 +14,21 @@ import {
 
 import type { MpvBridge } from "../../hooks/use-mpv-bridge";
 import { formatRate, formatTime } from "../../lib/format";
-import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { Range } from "../../components/ui/Range";
 import { Select } from "../../components/ui/Select";
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
-function ControlGroup({ children }: { children: ReactNode }) {
-  return <div className="flex items-center gap-1.5">{children}</div>;
-}
-
-export function PlayerControls({ bridge }: { bridge: MpvBridge }) {
+export function PlayerControls({
+  bridge,
+  onToggleTheater,
+  trailing,
+}: {
+  bridge: MpvBridge;
+  onToggleTheater?: () => void;
+  trailing?: ReactNode;
+}) {
   const { snapshot, canControl } = bridge;
   const [scrub, setScrub] = useState<number | null>(null);
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
@@ -92,62 +95,59 @@ export function PlayerControls({ bridge }: { bridge: MpvBridge }) {
         </span>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <ControlGroup>
-          <IconButton
-            label="Back 10 seconds"
-            icon={<RotateCcw size={16} />}
-            onClick={() => void bridge.seekBy(-10)}
-            disabled={!canControl}
-          />
-          <Button
-            size="sm"
-            variant="secondary"
-            className="w-[88px]"
-            icon={
-              snapshot.paused ? (
-                <Play size={14} fill="currentColor" />
-              ) : (
-                <Pause size={14} fill="currentColor" />
-              )
-            }
-            onClick={() => void bridge.togglePause()}
-            disabled={!bridge.canPlay}
-          >
-            {snapshot.paused ? "Play" : "Pause"}
-          </Button>
-          <IconButton
-            label="Forward 10 seconds"
-            icon={<RotateCw size={16} />}
-            onClick={() => void bridge.seekBy(10)}
-            disabled={!canControl}
-          />
-        </ControlGroup>
-
-        <span aria-hidden className="mx-1 h-5 w-px bg-line" />
-
-        <ControlGroup>
+      <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="flex min-w-0 items-center gap-1.5">
           <IconButton
             label={snapshot.muted ? "Unmute" : "Mute"}
             icon={<VolumeIcon size={16} />}
             onClick={() => void bridge.toggleMute()}
             disabled={!canControl}
           />
-          <Range
-            label="Volume"
-            value={volume}
-            max={100}
-            disabled={!canControl}
-            onChange={setVolumeDraft}
-            onCommit={commitVolume}
-            className="w-[88px]"
-          />
+          <div className="w-[88px] shrink-0">
+            <Range
+              label="Volume"
+              value={volume}
+              max={100}
+              disabled={!canControl}
+              onChange={setVolumeDraft}
+              onCommit={commitVolume}
+            />
+          </div>
           <span className="w-8 shrink-0 font-mono text-[10px] tabular-nums text-ink-secondary">
             {Math.round(volume)}
           </span>
-        </ControlGroup>
+        </div>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
+          <IconButton
+            label="Back 10 seconds"
+            icon={<RotateCcw size={16} />}
+            onClick={() => void bridge.seekBy(-10)}
+            disabled={!canControl}
+          />
+          <button
+            type="button"
+            aria-label={snapshot.paused ? "Play" : "Pause"}
+            title={snapshot.paused ? "Play" : "Pause"}
+            onClick={() => void bridge.togglePause()}
+            disabled={!bridge.canPlay}
+            className="grid size-11 place-items-center rounded-full bg-ink text-canvas transition-transform duration-100 hover:bg-white active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40"
+          >
+            {snapshot.paused ? (
+              <Play size={18} fill="currentColor" aria-hidden />
+            ) : (
+              <Pause size={18} fill="currentColor" aria-hidden />
+            )}
+          </button>
+          <IconButton
+            label="Forward 10 seconds"
+            icon={<RotateCw size={16} />}
+            onClick={() => void bridge.seekBy(10)}
+            disabled={!canControl}
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <Select
             aria-label="Playback speed"
             value={String(snapshot.speed)}
@@ -222,11 +222,13 @@ export function PlayerControls({ bridge }: { bridge: MpvBridge }) {
             disabled={!canControl}
           />
 
+          {trailing}
+
           <IconButton
-            label="Fullscreen mpv"
+            label={onToggleTheater ? "Fullscreen" : "Fullscreen mpv"}
             icon={<Maximize size={16} />}
-            onClick={() => void bridge.toggleFullscreen()}
-            disabled={!canControl}
+            onClick={onToggleTheater ?? (() => void bridge.toggleFullscreen())}
+            disabled={!onToggleTheater && !canControl}
           />
         </div>
       </div>

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { AnimatePresence } from "motion/react";
 import { ArchiveRestore, Moon, Unplug } from "lucide-react";
 
 import { useAppStore } from "../../stores/app-store";
@@ -8,14 +7,12 @@ import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Notice } from "../../components/ui/Notice";
 import { ChatDrawer } from "../chat/ChatDrawer";
-import { VoicePanel } from "../voice/VoicePanel";
 import { CinemaRoom } from "../player/CinemaRoom";
 import { WaitingRoom } from "./WaitingRoom";
 
 export function RoomScreen({ roomId }: { roomId: string }) {
   const { rooms, navigate, unarchiveRoom } = useAppStore();
   const [chatOpen, setChatOpen] = useState(false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
 
   const room = rooms.find((candidate) => candidate.id === roomId);
 
@@ -49,13 +46,16 @@ export function RoomScreen({ roomId }: { roomId: string }) {
             Archived rooms stay recoverable. Restore {room.name} before opening
             it again.
           </Notice>
-          <div>
+          <div className="flex gap-2">
             <Button
               variant="primary"
               icon={<ArchiveRestore size={15} />}
               onClick={() => unarchiveRoom(room.id)}
             >
               Restore room
+            </Button>
+            <Button variant="ghost" onClick={() => navigate({ kind: "rooms", tab: "archived" })}>
+              Back to My rooms
             </Button>
           </div>
         </div>
@@ -91,14 +91,12 @@ export function RoomScreen({ roomId }: { roomId: string }) {
             room={room}
             chatOpen={chatOpen}
             onToggleChat={() => setChatOpen((open) => !open)}
-            onOpenVoice={() => setVoiceOpen(true)}
           />
         ) : (
           <WaitingRoom
             room={room}
             chatOpen={chatOpen}
             onOpenChat={() => setChatOpen(true)}
-            onOpenVoice={() => setVoiceOpen(true)}
           />
         )}
       </div>
@@ -108,16 +106,6 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         open={chatOpen}
         onClose={() => setChatOpen(false)}
       />
-
-      <AnimatePresence>
-        {voiceOpen ? (
-          <VoicePanel
-            key="voice"
-            room={room}
-            onClose={() => setVoiceOpen(false)}
-          />
-        ) : null}
-      </AnimatePresence>
     </div>
   );
 }

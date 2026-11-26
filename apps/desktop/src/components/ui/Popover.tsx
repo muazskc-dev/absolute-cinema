@@ -14,6 +14,7 @@ export interface PopoverProps {
   anchorRef: RefObject<HTMLElement | null>;
   label: string;
   align?: "start" | "end";
+  side?: "top" | "bottom";
   className?: string;
   children: ReactNode;
 }
@@ -28,6 +29,7 @@ export function Popover({
   anchorRef,
   label,
   align = "end",
+  side = "bottom",
   className,
   children,
 }: PopoverProps) {
@@ -81,7 +83,8 @@ export function Popover({
           exit={{ opacity: 0, y: -2, scale: 0.995 }}
           transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
           className={cn(
-            "absolute top-full z-50 mt-2 w-[300px] rounded-lg border border-line bg-surface-2 p-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+            "absolute z-50 w-[300px] rounded-lg border border-line bg-surface-2 p-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+            side === "top" ? "bottom-full mb-2" : "top-full mt-2",
             align === "end" ? "right-0" : "left-0",
             className,
           )}

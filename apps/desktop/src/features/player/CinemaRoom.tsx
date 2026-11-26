@@ -1,34 +1,17 @@
-import { useEffect } from "react";
-import {
-  AlertTriangle,
-  LogOut,
-  MessageSquare,
-  MonitorPlay,
-  RefreshCw,
-  Users,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Keyboard, MessageSquare } from "lucide-react";
 
 import { useMpvBridge } from "../../hooks/use-mpv-bridge";
-import { useRoomSync } from "../../hooks/use-room-sync";
-import {
-  basename,
-  formatDateTime,
-  formatRelativeTime,
-  formatTime,
-  pluralize,
-  shortError,
-} from "../../lib/format";
+import { useRoomSync, type RoomSync } from "../../hooks/use-room-sync";
+import { shortError } from "../../lib/format";
 import type { RoomSummary } from "../../lib/rooms/types";
 import { useAppStore } from "../../stores/app-store";
-import { RoomHeader } from "../../components/room/RoomHeader";
-import { ParticipantIndicator } from "../../components/room/ParticipantIndicator";
-import { RoomStatus } from "../../components/room/RoomStatus";
 import { Button } from "../../components/ui/Button";
+import { Popover } from "../../components/ui/Popover";
 import { Kbd } from "../../components/ui/Primitives";
-import { Notice } from "../../components/ui/Notice";
 import { PlayerControls } from "./PlayerControls";
-import { PlayerSurface } from "./PlayerSurface";
-import { SourceBar } from "./SourceBar";
+import { RoomStage } from "./RoomStage";
+import { RoomTopBar } from "./RoomTopBar";
 
 const SHORTCUTS = [
   ["Space", "Play / pause"],
@@ -51,21 +34,75 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
-function DetailRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function statusText(
+  room: RoomSummary,
+  sync: RoomSync,
+  mediaProposed: boolean,
+  partnerReady: boolean,
+  connected: boolean,
+): string {
+  const partner = room.partnerDisplayName ?? "your partner";
+  if (!connected) return "Reconnecting…";
+  if (!mediaProposed) return "Choose a film to start";
+  if (sync.needsFile) return "Choose your copy";
+  if (sync.mismatch) return "Different file";
+  if (!partnerReady) return `${partner} is opening their copy`;
+  return "You're both ready";
+}
+
+function ShortcutsButton() {
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-line-subtle py-2 last:border-b-0">
-      <span className="text-[10px] uppercase tracking-[0.12em] text-ink-secondary">
-        {label}
-      </span>
-      <span className="min-w-0 break-words text-right text-[11px] leading-4 text-ink">
-        {children}
-      </span>
+    <div className="relative">
+      <Button
+        ref={anchorRef}
+        size="sm"
+        variant="ghost"
+        icon={<Keyboard size={16} />}
+        aria-label="Keyboard shortcuts"
+        title="Keyboard shortcuts"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((value) => !value)}
+      />
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchorRef}
+        label="Keyboard shortcuts"
+        side="top"
+        className="w-[240px]"
+      >
+        <dl className="flex flex-col gap-2">
+          {SHORTCUTS.map(([key, label]) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <dt className="text-[11px] text-ink-secondary">{label}</dt>
+              <dd>
+                <Kbd>{key}</Kbd>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Popover>
+    </div>
+  );
+}
+
+function StageNotice({ text, action }: { text: string; action: { label: string; run: () => void } }) {
+  return (
+    <div
+      role="alert"
+      className="flex shrink-0 items-center gap-3 border-b border-line-subtle bg-surface-1 px-4 py-2"
+    >
+      <AlertTriangle size={14} className="shrink-0 text-ink-secondary" aria-hidden />
+      <p title={text} className="min-w-0 flex-1 truncate text-[12px] text-ink">
+        {text}
+      </p>
+      <Button size="sm" pill onClick={action.run} className="shrink-0">
+        {action.label}
+      </Button>
     </div>
   );
 }
@@ -74,16 +111,14 @@ export function CinemaRoom({
   room,
   chatOpen,
   onToggleChat,
-  onOpenVoice,
 }: {
   room: RoomSummary;
   chatOpen: boolean;
   onToggleChat: () => void;
-  onOpenVoice: () => void;
 }) {
   const sync = useRoomSync(room.id, useMpvBridge());
   const bridge = sync.bridge;
-  const { dialog, chatByRoom, endRoom } = useAppStore();
+  const { dialog, live, me, connection } = useAppStore();
 
   const {
     togglePause,
@@ -93,14 +128,25 @@ export function CinemaRoom({
     toggleFullscreen,
     snapshot,
   } = bridge;
-  const messageCount = chatByRoom[room.id]?.length ?? 0;
+
+  const state = live[room.id];
+  const partnerId = state?.members.find((member) => member.userId !== me?.userId)?.userId;
+  const status = statusText(
+    room,
+    sync,
+    Boolean(state?.media),
+    partnerId != null && Boolean(state?.readyBy.includes(partnerId)),
+    connection === "open",
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (dialog != null) return;
+      if (dialog != null || event.defaultPrevented) return;
       if (isTypingTarget(event.target)) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // Space on a focused button must press that button.
+      if (event.key === " " && event.target instanceof HTMLButtonElement) return;
 
       switch (event.key) {
         case " ":
@@ -157,263 +203,49 @@ export function CinemaRoom({
     togglePause,
   ]);
 
-  const error = bridge.error ?? snapshot.lastError;
+  // While there is no video the stage itself shows the error.
+  const error = snapshot.path ? (bridge.error ?? snapshot.lastError) : null;
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-6 py-6">
-      <RoomHeader
+    <div className="flex h-full min-h-0 flex-col overflow-x-clip">
+      <RoomTopBar
         room={room}
-        chatOpen={chatOpen}
-        onOpenChat={onToggleChat}
-        onOpenVoice={onOpenVoice}
+        statusText={status}
+        actions={
+          <Button
+            size="sm"
+            pill
+            variant={chatOpen ? "secondary" : "ghost"}
+            icon={<MessageSquare size={14} />}
+            onClick={onToggleChat}
+            aria-expanded={chatOpen}
+          >
+            Chat
+          </Button>
+        }
       />
 
-      <div className="mt-5 grid grid-cols-1 gap-5 min-[1180px]:grid-cols-[1.618fr_1fr]">
-        <div className="min-w-0">
-          {room.status === "reconnecting" ? (
-            <div className="mb-3">
-              <Notice
-                icon={<RefreshCw size={14} className="animate-spin [animation-duration:2.6s] motion-reduce:animate-none" />}
-                title="Reconnecting to the server"
-              >
-                Playback on this machine continues. Shared controls resume as
-                soon as the connection is back.
-              </Notice>
-            </div>
-          ) : null}
+      {sync.mismatch ? (
+        <StageNotice
+          text={`Different file. The room is set to ${sync.mismatch}.`}
+          action={{ label: "Use my file", run: sync.adoptMyFile }}
+        />
+      ) : null}
+      {error ? (
+        <StageNotice
+          text={shortError(error, 240)}
+          action={
+            bridge.error
+              ? { label: "Dismiss", run: bridge.clearError }
+              : { label: "Try again", run: () => void bridge.restartEngine() }
+          }
+        />
+      ) : null}
 
-          {sync.needsFile ? (
-            <div className="mb-3">
-              <Notice icon={<MonitorPlay size={14} />} title="Open the shared file">
-                The room is set to {sync.needsFile}. Open your copy of the same
-                file to watch together.
-              </Notice>
-            </div>
-          ) : null}
-          {sync.mismatch ? (
-            <div className="mb-3 flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <Notice icon={<AlertTriangle size={14} />} title="Different file">
-                  The room is set to {sync.mismatch}, but the file you opened
-                  does not match it.
-                </Notice>
-              </div>
-              <Button size="sm" variant="secondary" onClick={sync.adoptMyFile} className="shrink-0">
-                Use my file
-              </Button>
-            </div>
-          ) : null}
+      <RoomStage sync={sync} room={room} />
 
-          <PlayerSurface
-            bridge={bridge}
-            onOpenFile={() => void bridge.openFile()}
-          />
-
-          <div className="mt-2 overflow-hidden rounded-xl border border-line bg-surface-1">
-            <PlayerControls bridge={bridge} />
-          </div>
-
-          <div className="mt-3">
-            <SourceBar bridge={bridge} />
-          </div>
-
-          {error ? (
-            <div className="mt-3 flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <Notice
-                  icon={<AlertTriangle size={14} />}
-                  title="Media engine error"
-                >
-                  {shortError(error, 360)}
-                </Notice>
-              </div>
-              {bridge.error ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={bridge.clearError}
-                  className="shrink-0"
-                >
-                  Dismiss
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-
-          <section
-            aria-label="Keyboard shortcuts"
-            className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-subtle pt-3"
-          >
-            {SHORTCUTS.map(([key, label]) => (
-              <span
-                key={key}
-                className="inline-flex items-center gap-1.5 text-[10px] text-ink-secondary"
-              >
-                <Kbd>{key}</Kbd>
-                {label}
-              </span>
-            ))}
-          </section>
-        </div>
-
-        <aside className="flex min-w-0 flex-col gap-4">
-          <section className="rounded-xl border border-line-subtle bg-surface-1 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[12px] font-medium text-ink">Session</h2>
-                <p className="mt-1 text-[11px] leading-4 text-ink-secondary">
-                  Two seats. One room.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-line-subtle bg-canvas px-3 py-2.5">
-              <span className="inline-flex items-center gap-2 text-[11px] text-ink">
-                <Users size={13} aria-hidden />
-                Participants
-              </span>
-              <ParticipantIndicator count={room.participantCount} size="sm" />
-            </div>
-
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div className="rounded-md border border-line-subtle bg-canvas px-3 py-2">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-ink-secondary">
-                  You
-                </p>
-                <p className="mt-0.5 text-[11px] text-ink">
-                  {room.status === "reconnecting" ? "Reconnecting" : "Connected"}
-                </p>
-              </div>
-              <div className="rounded-md border border-line-subtle bg-canvas px-3 py-2">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-ink-secondary">
-                  {room.partnerDisplayName ?? "Partner"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-ink">
-                  {room.status === "live" ? "In the room" : "Reconnecting"}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3 flex flex-col gap-1.5">
-              <Button
-                size="sm"
-                variant="ghost"
-                fullWidth
-                icon={<MessageSquare size={14} />}
-                onClick={onToggleChat}
-              >
-                Chat · {pluralize(messageCount, "message")}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                fullWidth
-                icon={<LogOut size={14} />}
-                onClick={() => void endRoom(room.id)}
-              >
-                {room.isHost ? "End room" : "Leave room"}
-              </Button>
-            </div>
-
-          </section>
-
-          <section className="rounded-xl border border-line-subtle bg-surface-1 p-4">
-            <div className="flex items-center gap-2">
-              <MonitorPlay size={13} className="text-ink-secondary" aria-hidden />
-              <h2 className="text-[12px] font-medium text-ink">Playback</h2>
-            </div>
-            <div className="mt-2">
-              <DetailRow label="Source">
-                <span
-                  className="font-mono"
-                  title={snapshot.path ?? undefined}
-                >
-                  {snapshot.path ? basename(snapshot.path) : "No source"}
-                </span>
-              </DetailRow>
-              <DetailRow label="Engine">
-                {snapshot.running ? "mpv running" : "mpv idle"}
-              </DetailRow>
-              <DetailRow label="State">
-                {snapshot.paused ? "Paused" : "Playing"}
-              </DetailRow>
-              <DetailRow label="Position">
-                <span className="font-mono">
-                  {formatTime(snapshot.position)} / {formatTime(snapshot.duration)}
-                </span>
-              </DetailRow>
-              {snapshot.video?.width && snapshot.video?.height ? (
-                <DetailRow label="Resolution">
-                  <span className="font-mono">
-                    {snapshot.video.width}×{snapshot.video.height}
-                  </span>
-                </DetailRow>
-              ) : null}
-              {snapshot.hwdec ? (
-                <DetailRow label="hwdec">
-                  <span className="font-mono">{snapshot.hwdec}</span>
-                </DetailRow>
-              ) : null}
-            </div>
-            <p className="mt-2.5 border-t border-line-subtle pt-2.5 text-[10px] leading-4 text-ink-secondary">
-              {sync.inSync
-                ? "Synchronized with the room."
-                : "Not synchronized yet. Both of you need the same file open."}
-            </p>
-
-            <details className="mt-2 border-t border-line-subtle pt-2">
-              <summary className="cursor-pointer select-none text-[10px] uppercase tracking-[0.12em] text-ink-secondary transition-colors duration-100 hover:text-ink">
-                Details
-              </summary>
-              <div className="mt-1">
-                <DetailRow label="PID">
-                  <span className="font-mono">{snapshot.pid ?? "—"}</span>
-                </DetailRow>
-                <DetailRow label="Frame drops">
-                  <span className="font-mono">
-                    {snapshot.frameDrops ?? 0} /{" "}
-                    {snapshot.decoderFrameDrops ?? 0}
-                  </span>
-                </DetailRow>
-                <DetailRow label="Pixel format">
-                  <span className="font-mono">
-                    {snapshot.video?.pixelFormat ?? "—"}
-                  </span>
-                </DetailRow>
-                <DetailRow label="HW pixel">
-                  <span className="font-mono">
-                    {snapshot.video?.hwPixelFormat ?? "—"}
-                  </span>
-                </DetailRow>
-                <DetailRow label="Audio">
-                  <span className="font-mono">
-                    {snapshot.audio?.codec ?? "—"}
-                    {snapshot.audio?.channels != null
-                      ? ` · ${snapshot.audio.channels} ch`
-                      : ""}
-                  </span>
-                </DetailRow>
-              </div>
-            </details>
-          </section>
-
-          <section className="rounded-xl border border-line-subtle bg-surface-1 p-4">
-            <h2 className="text-[12px] font-medium text-ink">Room</h2>
-            <div className="mt-2">
-              <DetailRow label="Status">
-                <RoomStatus room={room} size="sm" />
-              </DetailRow>
-              <DetailRow label="Role">{room.isHost ? "Host" : "Guest"}</DetailRow>
-              <DetailRow label="Created">
-                {formatDateTime(room.createdAt)}
-              </DetailRow>
-              <DetailRow label="Last active">
-                {formatRelativeTime(room.lastActiveAt)}
-              </DetailRow>
-            </div>
-          </section>
-
-        </aside>
+      <div className="shrink-0 bg-surface-1">
+        <PlayerControls bridge={bridge} trailing={<ShortcutsButton />} />
       </div>
     </div>
   );

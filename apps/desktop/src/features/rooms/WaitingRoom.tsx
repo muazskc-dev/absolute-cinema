@@ -12,7 +12,7 @@ import {
 } from "../../lib/format";
 import type { RoomSummary } from "../../lib/rooms/types";
 import { useAppStore } from "../../stores/app-store";
-import { RoomHeader } from "../../components/room/RoomHeader";
+import { RoomTopBar } from "../player/RoomTopBar";
 import { InviteLink } from "../../components/room/InviteLink";
 import { ParticipantIndicator } from "../../components/room/ParticipantIndicator";
 import { RoomStatus } from "../../components/room/RoomStatus";
@@ -56,24 +56,33 @@ export function WaitingRoom({
   room,
   chatOpen,
   onOpenChat,
-  onOpenVoice,
 }: {
   room: RoomSummary;
   chatOpen: boolean;
   onOpenChat: () => void;
-  onOpenVoice: () => void;
 }) {
   const { endRoom, chatByRoom } = useAppStore();
   const messageCount = chatByRoom[room.id]?.length ?? 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-6 py-6">
-      <RoomHeader
+    <>
+      <RoomTopBar
         room={room}
-        chatOpen={chatOpen}
-        onOpenChat={onOpenChat}
-        onOpenVoice={onOpenVoice}
+        statusText="Waiting for a second person"
+        actions={
+          <Button
+            size="sm"
+            pill
+            variant={chatOpen ? "secondary" : "ghost"}
+            icon={<MessageSquare size={14} />}
+            onClick={onOpenChat}
+            aria-expanded={chatOpen}
+          >
+            Chat
+          </Button>
+        }
       />
+    <div className="mx-auto w-full max-w-[1180px] px-6 py-6">
 
       <div className="mt-6 grid grid-cols-1 gap-6 min-[1180px]:grid-cols-[1.618fr_1fr]">
         <div className="min-w-0">
@@ -182,5 +191,6 @@ export function WaitingRoom({
         </aside>
       </div>
     </div>
+    </>
   );
 }
