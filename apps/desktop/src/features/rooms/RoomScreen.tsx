@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArchiveRestore, Moon, Unplug } from "lucide-react";
 
-import { captureSettled } from "../../hooks/use-room-art";
+import { stopPlayerAfterCapture } from "../../hooks/use-room-art";
 import { useTheaterMode } from "../../hooks/use-theater-mode";
-import { isTauriRuntime, mpv } from "../../lib/mpv";
+import { isTauriRuntime } from "../../lib/mpv";
 import { useAppStore } from "../../stores/app-store";
 import { PageContainer } from "../../components/layout/Page";
 import { Button } from "../../components/ui/Button";
@@ -33,13 +33,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
   // on, and one room's film is never proposed into another room.
   useEffect(() => {
     if (!watching || !isTauriRuntime()) return;
-    return () =>
-      // Read the capture queue only after every cleanup has run, so the frame
-      // taken on the way out still has an engine.
-      void Promise.resolve()
-        .then(captureSettled)
-        .then(() => mpv.stop())
-        .catch(() => {});
+    return stopPlayerAfterCapture;
   }, [roomId, watching]);
 
   // Theater mode belongs to the watch screen only.
@@ -104,7 +98,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         <div className="mt-8 flex flex-col gap-4">
           <Notice icon={<Moon size={14} />} title="Room ended">
             {room.name} has ended and cannot be reopened. Start a new room from
-            Home to keep watching.
+            the lobby to keep watching.
           </Notice>
           <div>
             <Button variant="secondary" onClick={() => navigate({ kind: "rooms", tab: "ended" })}>

@@ -255,6 +255,7 @@ export function CinemaRoom({
         <PlayerControls
           bridge={bridge}
           onToggleTheater={onToggleTheater}
+          theater={theater}
           trailing={<ShortcutsButton />}
         />
       </div>

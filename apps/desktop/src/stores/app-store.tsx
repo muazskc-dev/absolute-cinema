@@ -423,8 +423,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const roomId = currentRoomRef.current;
       if (message.event === "room.snapshot") return applySnapshot(message.data);
       if (message.event === "error") {
-        if (message.data.code !== "stale_revision") {
+        const { code } = message.data;
+        if (code !== "stale_revision") {
           pushToast(message.data.message, "error");
+        }
+        if (roomId && (code === "room_ended" || code === "room_not_found")) {
+          setLive((previous) => ({ ...previous, [roomId]: endedLive(previous[roomId]) }));
         }
         return;
       }
@@ -600,7 +604,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openRoom = useCallback(
     (roomId: string) => {
       if (live[roomId]?.ended) {
-        pushToast("This room has ended. Start a new one from Home.", "error");
+        pushToast("This room has ended. Start a new one from the lobby.", "error");
         return;
       }
       touchRoom(roomId);

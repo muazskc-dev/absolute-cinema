@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderOpen, Loader2, RefreshCw } from "lucide-react";
 
 import type { RoomSync } from "../../hooks/use-room-sync";
+import { playerStopped } from "../../hooks/use-room-art";
 import { useVideoHost } from "../../hooks/use-video-host";
 import { shortError } from "../../lib/format";
 import { mpv } from "../../lib/mpv";
@@ -41,21 +42,32 @@ export function RoomStage({ sync, room }: { sync: RoomSync; room: RoomSummary })
   const attempted = useRef(false);
   const [settled, setSettled] = useState(false);
 
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (!tauri || !hasSnapshot || attempted.current) return;
     attempted.current = true;
-    if (snapshot.running && snapshot.embedded) {
-      setSettled(true);
-      return;
-    }
-    const start = snapshot.running ? bridge.restartEngine : bridge.startEngine;
     void (async () => {
-      // The host has to exist first, or mpv opens a window of its own.
-      await mpv.embedAttach().catch(() => {});
-      await start();
+      // The previous watch screen may still be closing the player, so the
+      // snapshot cannot be trusted until it has finished.
+      await playerStopped();
+      const status = await mpv.status().catch(() => snapshot);
+      if (!mounted.current) return;
+      if (!(status.running && status.embedded)) {
+        // The host has to exist first, or mpv opens a window of its own.
+        await mpv.embedAttach().catch(() => {});
+        if (!mounted.current) return;
+        await (status.running ? bridge.restartEngine() : bridge.startEngine());
+      }
       setSettled(true);
     })();
-  }, [bridge, hasSnapshot, snapshot.embedded, snapshot.running, tauri]);
+  }, [bridge, hasSnapshot, snapshot, tauri]);
 
   const retry = async () => {
     bridge.clearError();

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-import { isTauriRuntime } from "../lib/mpv";
+import { isTauriRuntime, mpv } from "../lib/mpv";
 import { useAppStore } from "../stores/app-store";
 import type { MpvBridge } from "./use-mpv-bridge";
 
@@ -22,8 +22,19 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-/** Resolves once no frame is being written. */
-export const captureSettled = (): Promise<unknown> => pending;
+let stopping: Promise<unknown> = Promise.resolve();
+
+/** Resolves once a closing watch screen has finished with the player. */
+export const playerStopped = (): Promise<unknown> => stopping;
+
+export function stopPlayerAfterCapture() {
+  // The queue is read only after every cleanup has run, so the frame taken on
+  // the way out still has an engine.
+  stopping = Promise.resolve()
+    .then(() => pending)
+    .then(() => mpv.stop())
+    .catch(() => undefined);
+}
 
 export function deleteRoomArt(roomId: string) {
   if (!isTauriRuntime()) return;

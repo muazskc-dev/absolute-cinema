@@ -3,6 +3,7 @@ import {
   Captions,
   CaptionsOff,
   Maximize,
+  Minimize,
   Pause,
   Play,
   RotateCcw,
@@ -23,10 +24,12 @@ const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export function PlayerControls({
   bridge,
   onToggleTheater,
+  theater = false,
   trailing,
 }: {
   bridge: MpvBridge;
   onToggleTheater?: () => void;
+  theater?: boolean;
   trailing?: ReactNode;
 }) {
   const { snapshot, canControl } = bridge;
@@ -225,8 +228,8 @@ export function PlayerControls({
           {trailing}
 
           <IconButton
-            label={onToggleTheater ? "Fullscreen" : "Fullscreen mpv"}
-            icon={<Maximize size={16} />}
+            label={theater ? "Exit fullscreen" : onToggleTheater ? "Fullscreen" : "Fullscreen mpv"}
+            icon={theater ? <Minimize size={16} /> : <Maximize size={16} />}
             onClick={onToggleTheater ?? (() => void bridge.toggleFullscreen())}
             disabled={!onToggleTheater && !canControl}
           />
