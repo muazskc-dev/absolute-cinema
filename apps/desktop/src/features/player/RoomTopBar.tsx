@@ -81,9 +81,11 @@ export function RoomTopBar({
       </h1>
       <div className="flex shrink-0 items-center -space-x-1.5">
         <Seat name={me?.displayName ?? "You"} />
-        <Seat
-          name={room.participantCount >= 2 ? (room.partnerDisplayName ?? "Your partner") : undefined}
-        />
+        {room.participantCount > 0 ? (
+          <Seat
+            name={room.participantCount >= 2 ? (room.partnerDisplayName ?? "Your partner") : undefined}
+          />
+        ) : null}
       </div>
       <p
         aria-live="polite"

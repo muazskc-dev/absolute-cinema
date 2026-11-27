@@ -10,11 +10,12 @@ export const ROOM_GRID = "grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] g
 
 const ART = "aspect-video w-full rounded-2xl border border-line-subtle";
 const LIFT =
-  "transition-transform duration-150 ease-out group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
+  "card-lift transition-transform duration-150 ease-out group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100";
 
-function statusText(room: RoomSummary): string {
+function statusText(room: RoomSummary): string | null {
   if (room.archived) return "Archived";
   if (isRoomDormant(room)) return "Ended";
+  if (room.participantCount === 0) return null; // Not heard from the server yet.
   return room.participantCount >= 2 ? "Two joined" : "Waiting for a second person";
 }
 
@@ -25,8 +26,12 @@ export function RoomCard({ room }: { room: RoomSummary }) {
     else if (isRoomDormant(room)) navigate({ kind: "room", roomId: room.id });
     else openRoom(room.id);
   };
-  const partner = room.partnerDisplayName ? `With ${room.partnerDisplayName}` : "No one else yet";
-  const meta = `${partner} · ${formatRelativeTime(room.lastActiveAt)}`;
+  const partner = room.partnerDisplayName
+    ? `With ${room.partnerDisplayName}`
+    : room.participantCount > 0
+      ? "No one else yet"
+      : null;
+  const meta = [partner, formatRelativeTime(room.lastActiveAt)].filter(Boolean).join(" · ");
 
   return (
     <article className="min-w-0">

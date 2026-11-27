@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArchiveRestore, Moon, Unplug } from "lucide-react";
 
+import { captureSettled } from "../../hooks/use-room-art";
 import { useTheaterMode } from "../../hooks/use-theater-mode";
+import { isTauriRuntime, mpv } from "../../lib/mpv";
 import { useAppStore } from "../../stores/app-store";
 import { PageContainer } from "../../components/layout/Page";
 import { Button } from "../../components/ui/Button";
@@ -26,6 +28,19 @@ export function RoomScreen({ roomId }: { roomId: string }) {
   const unread = chatOpen ? 0 : Math.max(0, partnerMessages - seen);
   const { theater, toggle: toggleTheater, exit: exitTheater } = useTheaterMode();
   const watching = inCinema && !room?.archived;
+
+  // Closing the watch screen, for any reason, ends its player: no sound carries
+  // on, and one room's film is never proposed into another room.
+  useEffect(() => {
+    if (!watching || !isTauriRuntime()) return;
+    return () =>
+      // Read the capture queue only after every cleanup has run, so the frame
+      // taken on the way out still has an engine.
+      void Promise.resolve()
+        .then(captureSettled)
+        .then(() => mpv.stop())
+        .catch(() => {});
+  }, [roomId, watching]);
 
   // Theater mode belongs to the watch screen only.
   useEffect(() => {

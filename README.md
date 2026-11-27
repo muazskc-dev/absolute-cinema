@@ -16,20 +16,19 @@ IPC integration and Media Lab are implemented and exercised on Windows. The
 evidence, including the honest 4K/8K limitations, is in
 [`artifacts/sprint0-report.md`](artifacts/sprint0-report.md).
 
-**Sprint 1 — Monochrome UI and room experience prototype (complete on the build
-machine).**
+**Rooms, synchronization and chat work against the room server.**
 
-The desktop client now has the final monochrome design system, Geist typography,
-Home / Active rooms / Room history / Create / Join / Waiting room / Cinema room /
-Chat / Voice / Settings / Developer lab surfaces, and local lifecycle prototypes
-for dormant, waking, waiting, live and reconnecting rooms. Rooms, passwords and
-chat are in-memory demo data: they reset when the app closes, and no server,
-synchronization or microphone capture exists yet. See
-[`docs/design/sprint-1-visual-spec.md`](docs/design/sprint-1-visual-spec.md),
-[`docs/rooms/room-lifecycle.md`](docs/rooms/room-lifecycle.md) and
-[`artifacts/sprint1-report.md`](artifacts/sprint1-report.md).
+The desktop client has a lobby, My rooms, an invitation screen, a watch screen
+with docked chat and a theater mode, a first-run name prompt and Settings. Both
+people open their own copy of a local file and share one server-authoritative
+timeline. Room cards show the last frame watched, captured and kept on each
+device. See
+[`the lobby redesign`](docs/superpowers/specs/2026-11-26-cinema-lobby-redesign-design.md).
 
-Next is Sprint 2: server-authoritative rooms and synchronization.
+Not available yet: voice, synchronized URL sources and a hosted server (the
+desktop build only talks to a local API). The Sprint 1 documents describe the
+earlier prototype: [`visual specification`](docs/design/sprint-1-visual-spec.md),
+[`report`](artifacts/sprint1-report.md).
 
 ## Stack baseline
 

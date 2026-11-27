@@ -15,6 +15,8 @@ const HERO =
 function Hero({ room }: { room: RoomSummary }) {
   const { openRoom } = useAppStore();
   const together = room.participantCount >= 2;
+  // False until the server has answered; nothing is claimed about the other seat.
+  const known = room.participantCount > 0;
   const partner = room.partnerDisplayName ?? "your partner";
   const remaining = remainingLabel(room.progress);
   const watched =
@@ -37,9 +39,11 @@ function Hero({ room }: { room: RoomSummary }) {
         >
           {room.name}
         </h1>
-        <p className="mt-1 truncate text-[14px] text-ink">
-          {together ? `With ${partner}` : "Waiting for a second person"}
-        </p>
+        {known ? (
+          <p className="mt-1 truncate text-[14px] text-ink">
+            {together ? `With ${partner}` : "Waiting for a second person"}
+          </p>
+        ) : null}
         {together && room.lastMediaLabel ? (
           <p className="truncate text-[12px] text-ink-secondary" title={room.lastMediaLabel}>
             {room.lastMediaLabel}
@@ -65,10 +69,10 @@ function Hero({ room }: { room: RoomSummary }) {
             variant="primary"
             size="lg"
             pill
-            icon={together ? <Play size={15} fill="currentColor" /> : <UserPlus size={15} />}
+            icon={known && !together ? <UserPlus size={15} /> : <Play size={15} fill="currentColor" />}
             onClick={() => openRoom(room.id)}
           >
-            {together ? "Watch together" : "Invite"}
+            {together ? "Watch together" : known ? "Invite" : "Open room"}
           </Button>
         </div>
       </div>

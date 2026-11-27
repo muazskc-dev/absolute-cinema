@@ -31,8 +31,7 @@ import {
   type WatchProgress,
 } from "../lib/rooms/types";
 import { describeActivity } from "../lib/rooms/activity";
-import { captureSettled, deleteRoomArt } from "../hooks/use-room-art";
-import { isTauriRuntime, mpv } from "../lib/mpv";
+import { deleteRoomArt } from "../hooks/use-room-art";
 
 export const PREFERENCES_KEY = "ac.preferences.v1";
 const ROOMS_KEY = "ac.rooms.v2";
@@ -416,14 +415,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const currentRoomRef = useRef<string | null>(null);
   currentRoomRef.current = currentRoomId;
 
-  // Leaving a room ends its player: no sound carries on, and one room's film
-  // is never proposed into another room.
-  useEffect(() => {
-    if (!currentRoomId || !isTauriRuntime()) return;
-    // A frame being captured on the way out needs the engine a moment longer.
-    return () => void captureSettled().then(() => mpv.stop()).catch(() => {});
-  }, [currentRoomId]);
-
   const liveRef = useRef(live);
   liveRef.current = live;
 
@@ -643,11 +634,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         pushToast(
           copied
             ? "Room created. Invitation link copied."
-            : "Room created. Copy the invitation from the waiting room.",
+            : "Room created. Copy the invite link from the room.",
           copied ? "info" : "error",
         );
       } else {
-        pushToast("Room created. Invite the other participant from the waiting room.");
+        pushToast("Room created. Send the invite link to your person.");
       }
     },
     [authed, preferences.copyInvitationOnCreate, pushToast, remember],

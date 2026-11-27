@@ -250,3 +250,8 @@ html[data-reduced-motion="true"] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* Hover lift on room cards is movement too, not just a transition. */
+html[data-reduced-motion="true"] .card-lift {
+  scale: 1 !important;
+}

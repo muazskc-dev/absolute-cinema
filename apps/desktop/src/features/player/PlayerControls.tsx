@@ -153,7 +153,7 @@ export function PlayerControls({
             value={String(snapshot.speed)}
             onChange={(event) => void bridge.changeRate(Number(event.target.value))}
             disabled={!canControl}
-            wrapperClassName="h-8 w-[82px] rounded-md"
+            wrapperClassName="h-8! w-[82px] rounded-md"
             className="pl-2 pr-6 text-[11px]"
           >
             {speedOptions.map((rate) => (
@@ -171,7 +171,7 @@ export function PlayerControls({
                 void bridge.selectAudioTrack(Number(event.target.value))
               }
               disabled={!canControl}
-              wrapperClassName="h-8 w-[116px] rounded-md"
+              wrapperClassName="h-8! w-[116px] rounded-md"
               className="pl-2 pr-6 text-[11px]"
             >
               {audioTracks.map((track, index) => (
@@ -197,7 +197,7 @@ export function PlayerControls({
                 );
               }}
               disabled={!canControl}
-              wrapperClassName="h-8 w-[124px] rounded-md"
+              wrapperClassName="h-8! w-[124px] rounded-md"
               className="pl-2 pr-6 text-[11px]"
             >
               <option value="no">Subtitles off</option>

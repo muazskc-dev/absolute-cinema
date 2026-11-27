@@ -246,7 +246,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
                       defaultSpeed: Number(event.target.value),
                     })
                   }
-                  wrapperClassName="h-8 w-[110px]"
+                  wrapperClassName="h-8! w-[110px]"
                   className="text-[11px]"
                 >
                   {SPEED_OPTIONS.map((rate) => (
@@ -345,7 +345,7 @@ export function SettingsScreen({ section }: { section?: SettingsSection }) {
                       subtitleScale: Number(event.target.value),
                     })
                   }
-                  wrapperClassName="h-8 w-[110px]"
+                  wrapperClassName="h-8! w-[110px]"
                   className="text-[11px]"
                 >
                   {SUBTITLE_SCALES.map((scale) => (
