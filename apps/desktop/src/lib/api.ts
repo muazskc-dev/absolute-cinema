@@ -1,6 +1,7 @@
 import {
   CreateRoomResponse,
   GuestResponse,
+  RenameResponse,
   MessagesResponse,
   RestErrorResponse,
   RoomDetailResponse,
@@ -55,6 +56,8 @@ async function request<S extends z.ZodType>(
 export const api = {
   guest: (displayName: string) =>
     request(GuestResponse, "POST", "/auth/guest", { body: { displayName } }),
+  rename: (token: string, displayName: string) =>
+    request(RenameResponse, "POST", "/me/name", { token, body: { displayName } }),
   wsTicket: (token: string) => request(WsTicketResponse, "POST", "/auth/ws-ticket", { token }),
   createRoom: (token: string, name: string) =>
     request(CreateRoomResponse, "POST", "/rooms", { token, body: { name } }),

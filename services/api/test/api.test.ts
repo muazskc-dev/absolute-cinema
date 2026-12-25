@@ -2,6 +2,7 @@ import { RestErrorResponse } from "@absolute-cinema/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { cleanup } from "../src/db";
+import { unwire } from "../src/ids";
 import { applyIntent } from "../src/timeline";
 import { Client, api, guest, localMedia, startServer, type Guest, type TestServer } from "./helpers";
 
@@ -87,6 +88,20 @@ describe("REST", () => {
     const invalid = await api(srv, "POST", "/auth/guest", { body: { displayName: "" } });
     expect([invalid.status, invalid.body.error.code]).toEqual([400, "invalid_body"]);
     expect(RestErrorResponse.safeParse(invalid.body).success).toBe(true);
+  });
+
+  it("validates and authenticates a name change", async () => {
+    const ada = await guest(srv, "Ada");
+    for (const displayName of ["", "   ", "x".repeat(41)]) {
+      const bad = await api(srv, "POST", "/me/name", { token: ada.deviceToken, body: { displayName } });
+      expect(bad.status, JSON.stringify(displayName)).toBe(400);
+      expect(bad.body.error.code).toBe("invalid_body");
+    }
+    expect((await api(srv, "POST", "/me/name", { token: ada.deviceToken, body: { displayName: "A", extra: 1 } })).status).toBe(400);
+    expect((await api(srv, "POST", "/me/name", { body: { displayName: "Ada" } })).status).toBe(401);
+    // A failed attempt changes nothing.
+    const row = await srv.db.query("select display_name from users where id = $1", [unwire("usr", ada.userId)]);
+    expect(row.rows[0].display_name).toBe("Ada");
   });
 
   it("closes a room (host only) and reports it as ended", async () => {
@@ -261,6 +276,31 @@ describe("WebSocket", () => {
     expect((await srv.db.query("select 1 from chat_reactions")).rows).toHaveLength(0); // toggled off
     a.send("chat.reaction", { messageId: "msg_" + "0".repeat(32), emoji: "👍" });
     expect((await a.next("error")).data.code).toBe("invalid_body");
+    expect(a.invalid).toEqual([]);
+    a.close();
+    b.close();
+  });
+
+  it("renames a member for everyone already in the room", async () => {
+    const { a, b, roomId, host, peer } = await readyRoom();
+
+    const renamed = await api(srv, "POST", "/me/name", { token: host.deviceToken, body: { displayName: "  Ada L.  " } });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toEqual({ userId: host.userId, displayName: "Ada L." });
+
+    // Both sockets hear it once; nobody is told that someone "joined".
+    expect((await a.next("room.member.updated")).data).toEqual({ userId: host.userId, displayName: "Ada L." });
+    expect((await b.next("room.member.updated")).data).toEqual({ userId: host.userId, displayName: "Ada L." });
+    await b.none("room.member.joined");
+
+    const detail = await api(srv, "GET", `/rooms/${roomId}`, { token: peer.deviceToken });
+    expect(detail.body.room.members.map((m: any) => m.displayName)).toEqual(["Ada L.", "Bo"]);
+
+    // New chat lines and history carry the new name.
+    a.send("chat.send", { clientId: "local_1", content: "hi" });
+    expect((await b.next("chat.message")).data.displayName).toBe("Ada L.");
+    const history = await api(srv, "GET", `/rooms/${roomId}/messages?limit=5`, { token: peer.deviceToken });
+    expect(history.body.messages[0].displayName).toBe("Ada L.");
     expect(a.invalid).toEqual([]);
     a.close();
     b.close();

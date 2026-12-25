@@ -163,6 +163,10 @@ export const ServerMessage = z.discriminatedUnion("event", [
   ),
   serverEvent("room.member.joined", z.strictObject({ member: Member })),
   serverEvent(
+    "room.member.updated",
+    z.strictObject({ userId: UserId, displayName: DisplayName }),
+  ),
+  serverEvent(
     "room.member.left",
     z.strictObject({ userId: UserId, reason: z.string().max(64) }),
   ),

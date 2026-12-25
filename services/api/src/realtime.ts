@@ -147,6 +147,18 @@ export class Hub {
     });
   }
 
+  /** Tell every loaded room the user is in, and keep their open sockets labelled. */
+  async renamed(userUuid: string, displayName: string): Promise<void> {
+    const userId = wire("usr", userUuid);
+    for (const s of this.sockets) if (s.userUuid === userUuid) s.displayName = displayName;
+    for (const loading of [...this.rooms.values()]) {
+      const rt = await loading;
+      if (!rt.members.has(userId)) continue;
+      rt.members.set(userId, displayName);
+      this.broadcast(rt, "room.member.updated", { userId, displayName });
+    }
+  }
+
   async memberLeft(roomUuid: string, userUuid: string, reason: string): Promise<void> {
     const rt = await this.rooms.get(roomUuid);
     if (!rt) return;

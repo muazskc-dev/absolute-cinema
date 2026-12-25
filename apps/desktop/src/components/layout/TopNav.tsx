@@ -1,13 +1,13 @@
 import { LogIn, Plus, Settings } from "lucide-react";
 
 import { cn } from "../../lib/cn";
-import { initial } from "../../lib/format";
 import { useAppStore } from "../../stores/app-store";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { ProfileMenu } from "./ProfileMenu";
 
 export function TopNav() {
-  const { view, me, navigate, openDialog } = useAppStore();
+  const { view, navigate, openDialog } = useAppStore();
 
   const link = (label: string, active: boolean, onClick: () => void) => (
     <button
@@ -60,15 +60,7 @@ export function TopNav() {
           icon={<Settings size={16} />}
           onClick={() => navigate({ kind: "settings" })}
         />
-        {me ? (
-          <span
-            aria-hidden
-            title={me.displayName}
-            className="grid size-8 place-items-center rounded-full bg-surface-3 text-[12px] font-medium text-ink"
-          >
-            {initial(me.displayName)}
-          </span>
-        ) : null}
+        <ProfileMenu />
       </div>
     </header>
   );

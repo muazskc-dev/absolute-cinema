@@ -46,6 +46,10 @@ export const GuestResponse = z.strictObject({
   createdAt: IsoTime,
 });
 
+// POST /me/name
+export const RenameRequest = z.strictObject({ displayName: DisplayName });
+export const RenameResponse = z.strictObject({ userId: UserId, displayName: DisplayName });
+
 // POST /auth/ws-ticket
 export const WsTicketResponse = z.strictObject({
   ticket: WsTicket,

@@ -5,6 +5,7 @@ import {
   CreateRoomRequest,
   ERROR_HTTP_STATUS,
   GuestRequest,
+  RenameRequest,
   JoinRoomRequest,
   LIMITS,
   MessagesQuery,
@@ -143,6 +144,14 @@ export async function buildApp({ db, config, rateLimit: limited = true }: AppOpt
           return u;
         });
         return { userId: wire("usr", user.id), displayName, deviceToken: token, createdAt: iso(user.created_at) };
+      });
+
+      v1.post("/me/name", limit(10, "1 hour", true), async (req) => {
+        const user = await authUser(req);
+        const { displayName } = RenameRequest.parse(req.body);
+        await db.query("update users set display_name = $1 where id = $2", [displayName, user.uuid]);
+        await hub.renamed(user.uuid, displayName);
+        return { userId: user.id, displayName };
       });
 
       v1.post("/auth/ws-ticket", async (req) => {

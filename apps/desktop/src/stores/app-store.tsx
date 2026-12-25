@@ -155,6 +155,7 @@ export interface AppStore {
   me: Identity | null;
   identityState: "loading" | "needs-name" | "ready";
   chooseName: (name: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  renameMe: (name: string) => Promise<{ ok: true } | { ok: false; message: string }>;
   connection: Connection;
   /** Latest server state per room. */
   live: Record<string, RoomLive>;
@@ -362,6 +363,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [ensureIdentity, register],
   );
 
+  const renameMe = useCallback(
+    async (name: string): ReturnType<AppStore["renameMe"]> => {
+      const parsed = DisplayName.safeParse(name);
+      if (!parsed.success) return { ok: false, message: "Use 1 to 40 characters." };
+      try {
+        const next = await authed(async (identity) => {
+          const renamed = await api.rename(identity.token, parsed.data);
+          return { ...identity, displayName: renamed.displayName };
+        });
+        identityPromise.current = Promise.resolve(next);
+        setMe(next);
+        // Saving the same name again is harmless, so a failed write can just be retried.
+        await credentials.set("device", JSON.stringify(next)).catch(() => {
+          throw new Error("Saved, but not on this device. Try again.");
+        });
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "Could not save your name." };
+      }
+    },
+    [authed],
+  );
+
   // ---- server events ------------------------------------------------------
 
   const touchRoom = useCallback((roomId: string) => {
@@ -440,6 +464,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
             members: [...c.members.filter((m) => m.userId !== message.data.member.userId), message.data.member],
           }));
           pushToast(`${message.data.member.displayName} joined the room.`);
+          break;
+        case "room.member.updated":
+          patchLive(roomId, (c) => ({
+            ...c,
+            members: c.members.map((m) =>
+              m.userId === message.data.userId ? { ...m, displayName: message.data.displayName } : m,
+            ),
+          }));
           break;
         case "room.member.left":
           patchLive(roomId, (c) => ({
@@ -837,6 +869,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     me,
     identityState,
     chooseName,
+    renameMe,
     connection,
     live,
     navigate,
